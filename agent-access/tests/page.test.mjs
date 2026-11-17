@@ -119,15 +119,45 @@ test("the page refuses to run in a frame, before Firebase or anything else start
   }
 });
 
-test("the code and email-link parameters are read once, then stripped with replaceState before anything uses the page", () => {
+test("the code, email-link and cancel parameters are read once, then stripped with replaceState before anything uses the page", () => {
   assert.equal(main.split("location.search").length - 1, 1, "the address is read in one place, readAddress");
   assert.match(main, /const address = readAddress\(location\.search\);/);
   const strip = main.indexOf('history.replaceState(null, "", location.pathname + (q ? `?${q}` : "") + location.hash);');
   assert.ok(strip > 0);
-  assert.match(main.slice(main.lastIndexOf("{", strip), strip), /const q = address\.keep\.toString\(\);/);
+  assert.equal(main.split("history.replaceState(").length - 1, 1, "one strip, stripAddress");
+  assert.match(body("stripAddress"), /const q = address\.keep\.toString\(\);/);
+  const call = main.indexOf("\nstripAddress();\n");
+  assert.ok(call > strip, "stripped as soon as the address is read");
   for (const later of ["onAuthStateChanged(", "openConfirm()", "api.decide(", "api.emailConfirm("]) {
-    assert.ok(main.indexOf(later) > strip, `${later} comes after the strip`);
+    assert.ok(main.indexOf(later) > call, `${later} comes after the strip`);
   }
+});
+
+test("Cancel this passkey: calls emailConfirm cancel with the ticket and its token, then strips the address bar", () => {
+  const handler = main.slice(main.indexOf('$("confirm-cancel").addEventListener'));
+  const end = handler.indexOf("\n});\n");
+  const cancel = handler.slice(0, end);
+  assert.match(cancel, /api\.emailConfirm\(\{ action: "cancel", ticketId, cancelToken \}\)/);
+  assert.match(cancel, /const \{ ticketId, cancelToken \} = address\.cancel;/);
+  assert.match(cancel, /finally \{\n\s*stripAddress\(\);/, "stripped whatever the outcome");
+  assert.match(cancel, /address\.cancel = null;/, "single use");
+  // The token goes to the email's continue URL and to this one call, nowhere else.
+  assert.equal(main.replace(/^\s*\/\/.*$/gm, "").split("cancelToken").length - 1, 4, "sendEmail (twice), the destructure, the call");
+  assert.match(body("sendEmail"), /&cancel=\$\{encodeURIComponent\(begun\.cancelToken\)\}/);
+});
+
+test("nothing on the page logs: no console calls that could print a token or code", () => {
+  for (const [name, source] of [...scripts, ["../link/code.js", linkCode]]) {
+    assert.doesNotMatch(source.replace(/^\s*\/\/.*$/gm, ""), /\bconsole\./, name);
+  }
+});
+
+test("the email link's safe choice comes first: Cancel this passkey, then I didn't ask for this, then Confirm", () => {
+  const confirm = html.slice(html.indexOf('id="step-confirm"'), html.indexOf("</section>", html.indexOf('id="step-confirm"')));
+  assert.match(confirm, /<button type="button" class="btn" id="confirm-cancel" hidden>Cancel this passkey<\/button>/);
+  assert.ok(confirm.indexOf('id="confirm-cancel"') < confirm.indexOf('id="confirm-no"'));
+  assert.ok(confirm.indexOf('id="confirm-no"') < confirm.indexOf('id="confirm-yes"'));
+  assert.match(confirm, /class="btn btn-quiet" id="confirm-yes"/);
 });
 
 test("removing a passkey: Keep comes first, is the primary button and has focus; Remove is second and plain", () => {
