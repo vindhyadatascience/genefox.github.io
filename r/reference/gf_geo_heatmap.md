@@ -31,6 +31,7 @@ gf_geo_heatmap(
     `normalization` = NULL,
     `outline_text` = NULL,
     `output_name` = NULL,
+    `platform` = NULL,
     `preset` = NULL,
     `probes` = NULL,
     `show_caption_color_keys` = NULL,
@@ -181,6 +182,13 @@ gf_geo_heatmap(
   up to 64 letters, digits, '.', '\_' or '-'; starts alphanumeric, no
   '..'. Session number, size and extension remain; collisions get -2,
   -3, etc. NULL omits it.
+
+- platform:
+
+  (string, optional) For a series on several platforms (GEO writes one
+  series matrix per platform), the GPL to read, e.g. GPL96. Without it
+  such a series is refused (invalid_argument, field platform) with
+  details.platforms. Links and recipes record it. NULL omits it.
 
 - preset:
 

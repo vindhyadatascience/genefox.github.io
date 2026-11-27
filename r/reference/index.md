@@ -2,6 +2,8 @@
 
 ## TCGA
 
+- [`gf_gdc_project_summary()`](https://genefox.app/r/reference/gf_gdc_project_summary.md)
+  : What a GDC project holds, for ANY GDC project (e.g
 - [`gf_tcga_case_detail()`](https://genefox.app/r/reference/gf_tcga_case_detail.md)
   : One GDC case, as GeneFox's case detail screen shows it:
   demographics, each diagnosis with its stage and...
@@ -14,6 +16,9 @@
 - [`gf_tcga_chat_schema()`](https://genefox.app/r/reference/gf_tcga_chat_schema.md)
   : Read TCGA host capabilities, cohort-checked local suggestions and
   analysis tool schemas
+- [`gf_tcga_cohort_composition()`](https://genefox.app/r/reference/gf_tcga_cohort_composition.md)
+  : What a TCGA or other GDC project's expression samples are: cancer
+  models, patient specimens (tumor and...
 - [`gf_tcga_cohort_summary()`](https://genefox.app/r/reference/gf_tcga_cohort_summary.md)
   : A GDC cohort's clinical make-up, as GeneFox's TCGA Summary tab shows
   it: case counts by sex at birth,...
@@ -58,6 +63,9 @@
 - [`gf_geo_gene_correlation()`](https://genefox.app/r/reference/gf_geo_gene_correlation.md)
   : Correlate two genes (or probes) across a GEO series' samples, as
   GeneFox's GEO Expression Gene Correlation...
+- [`gf_geo_numeric_series()`](https://genefox.app/r/reference/gf_geo_numeric_series.md)
+  : Expression against numeric dose or time, with replicates and
+  connected descriptive summaries
 - [`gf_geo_search()`](https://genefox.app/r/reference/gf_geo_search.md)
   : Search NCBI GEO for expression series (GSE) as GeneFox's GEO search
   does (smart synonym expansion,...
@@ -202,8 +210,8 @@
 ## Account and tools
 
 - [`gf_account_status()`](https://genefox.app/r/reference/gf_account_status.md)
-  : Report what this GeneFox server can do for your account: whether it
-  is linked to a GeneFox account, which...
+  : Report the account link, granted capabilities such as Dose-Response,
+  and build flavor
 - [`gf_scientific_tools`](https://genefox.app/r/reference/gf_scientific_tools.md)
   : Generated GeneFox scientific tool clients
 - [`gf_session`](https://genefox.app/r/reference/gf_client.md)

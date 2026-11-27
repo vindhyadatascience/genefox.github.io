@@ -1,10 +1,11 @@
 # Search EMBL-EBI ArrayExpress (BioStudies) for expression studies, as GeneFox's ArrayExpress source does,...
 
 Search EMBL-EBI ArrayExpress (BioStudies) for expression studies, as
-GeneFox's ArrayExpress source does, returning accession, title and
-release date for each. Open TG-GATEs (toxicogenomics) lives here, not on
-GEO. Call arrayexpress_details on a hit before loading. Latency: 1-5 s.
-Free; no Pro capability.
+GeneFox's ArrayExpress source does, returning accession, title, release
+date and sample count for each. Several words must all match. Open
+TG-GATEs (toxicogenomics) lives here, not on GEO. Call
+arrayexpress_details on a hit before loading. Latency: 1-5 s. Free; no
+Pro capability.
 
 ## Usage
 

@@ -116,25 +116,51 @@ Claude Desktop's documentation for both.
 
 ### Codex
 
-```bash
-codex mcp add genefox --env GENEFOX_OUTPUT_DIR=$HOME/genefox-out \
-  -- /usr/local/bin/genefox mcp --resources /path/to/Resources
-```
+The Codex CLI, the IDE extension and the desktop app all read `~/.codex/config.toml`
+(`%USERPROFILE%\.codex\config.toml` on Windows). One entry serves all three. If you use the
+GeneFox Codex plugin ([Plugin](plugins.md)), skip this: its entry would be shadowed.
 
-Or in `~/.codex/config.toml`:
+macOS and Linux, with the CLI from `install-genefox-cli.sh` (default prefix `~/.local`):
 
 ```toml
 [mcp_servers.genefox]
-command = "/usr/local/bin/genefox"
-args = ["mcp", "--resources", "/path/to/Resources"]
-env = { GENEFOX_OUTPUT_DIR = "/Users/you/genefox-out" }
+command = "/home/you/.local/bin/genefox"   # macOS: /Users/you/.local/bin/genefox
+args = ["mcp", "--no-model-tools"]
+env_vars = ["XDG_RUNTIME_DIR", "XDG_STATE_HOME", "GENEFOX_OUTPUT_DIR"]
 startup_timeout_sec = 30
 tool_timeout_sec = 960
+default_tools_approval_mode = "auto"
 ```
 
-Codex documents defaults of `startup_timeout_sec = 10` and `tool_timeout_sec = 60`. A
-60-second tool timeout ends most cold GeneFox calls early, so raise it as shown. Check
-Codex's documentation for the current keys.
+Windows, with the CLI from `install-genefox-cli.ps1`:
+
+```toml
+[mcp_servers.genefox]
+command = 'C:\Users\you\AppData\Local\Programs\GeneFox\bin\genefox.exe'
+args = ["mcp", "--no-model-tools"]
+env_vars = ["GENEFOX_OUTPUT_DIR"]
+startup_timeout_sec = 30
+tool_timeout_sec = 960
+default_tools_approval_mode = "auto"
+```
+
+Or add it from a terminal and then add the other keys by hand:
+`codex mcp add genefox -- <path to genefox> mcp --no-model-tools`.
+
+- **`--no-model-tools`**: Codex brings its own model, so GeneFox's local-model conversation
+  tools stay off.
+- **`env_vars`**: Codex starts servers with a short list of variables (on macOS and Linux:
+  HOME, PATH, USER, LOGNAME, SHELL, LANG, LC_ALL, TERM, TMPDIR and TZ). genefox finds the
+  account helper without the XDG variables (it falls back to `/run/user/<uid>`), but forward
+  them if you set `XDG_STATE_HOME` or a non-standard `XDG_RUNTIME_DIR`. Windows passes what the
+  helper needs (`LOCALAPPDATA`, `USERPROFILE`).
+- **Timeouts**: Codex defaults to `startup_timeout_sec = 10` and `tool_timeout_sec = 60`. Cold
+  GeneFox calls take minutes, so raise both as shown.
+- **`default_tools_approval_mode`**: Codex accepts `auto`, `prompt`, `writes` and `approve`. Each
+  GeneFox tool declares `readOnlyHint`, plus `destructiveHint` when it deletes. Most analysis
+  tools write a figure or export into the output folder, so they are not read-only and `writes`
+  would ask before almost every call; `auto` is the quiet choice. Only the store and project
+  tools change saved data, and they are not available in this version yet.
 
 ### OpenCode
 
@@ -430,22 +456,19 @@ Pro tools: `batch_explorer_run`, `publication_studio_export`, `dataset_radar_che
 with `entitlement_required` before any file is opened. `genefox curated dose <view> <package-dir>`
 runs `dose_response` from a terminal.
 
-`account_status`
-reports `linked: false`, `entitlement: "not_linked"`, `granted_capabilities: []` and
-`cloud_ai: "off"`, with the caveat "Linking a GeneFox account to this server is not
-available in this version."
+`account_status` reports the current link state, verified capabilities, and the person's
+next step. To link, run `genefox helper link` and follow the prompts. The Mac App Store
+CLI uses the helper installed by the standalone CLI or the GeneFox Claude extension.
 
 `lab_collaboration_status`, `cloud_sync_status`, `cloud_sync_now` and `cloud_sync_store` are
-free. They need a linked account, so in this version they report that none is linked.
+free. Lab collaboration and project cloud sync are not available in this version yet, so these
+tools report that rather than doing anything.
 
 ## Account and cloud authority
 
-Account linking, cloud retry and the dataset finder are **not available** in this build:
-
-- **Disabled by default.** Each server context starts with an absent authority: no service,
-  no profile, no evidence. No production tool creates a privileged publication, no MCP
-  argument can supply a service, evidence or approval, and the authority is shut down at EOF.
-
+GeneFox 1.1.0 enables account linking through the helper. The MCP
+server checks grants through the helper and closes the authority at EOF. The
+state machine binds approval to the exact request.
 - **One-use human approval.** The design requires a decision made in the human helper's own
   interface for linking and for each cloud request. An approval is bound to one exact
   request, host and authority generation, and is consumed when used.

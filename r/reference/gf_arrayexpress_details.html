@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">genefox</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -42,6 +42,7 @@
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">gf_arrayexpress_details</span><span class="op">(</span></span>
 <span>    <span class="va">session</span>,</span>
 <span>    <span class="va">`accession`</span>,</span>
+<span>    `sample_offset` <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>    progress_callback <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -55,6 +56,9 @@
 
 <dt id="arg-accession">accession<a class="anchor" aria-label="anchor" href="#arg-accession"></a></dt>
 <dd><p>(string) ArrayExpress accession, e.g. E-MTAB-797.</p></dd>
+
+<dt id="arg-sample-offset">sample_offset<a class="anchor" aria-label="anchor" href="#arg-sample-offset"></a></dt>
+<dd><p>(integer, optional; default 0; range 0..1000000) Index of the first sample row to return (pages of 200; next_sample_offset gives the next page). NULL omits it.</p></dd>
 
 <dt id="arg-progress-callback">progress_callback<a class="anchor" aria-label="anchor" href="#arg-progress-callback"></a></dt>
 <dd><p>Optional function receiving runtime progress events; NULL disables progress.</p></dd>

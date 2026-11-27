@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">genefox</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -43,6 +43,7 @@
 <span>    <span class="va">session</span>,</span>
 <span>    <span class="va">`accession`</span>,</span>
 <span>    `identifier_column` <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>    `platform` <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>    `supplementary_file` <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>    progress_callback <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
@@ -60,6 +61,9 @@
 
 <dt id="arg-identifier-column">identifier_column<a class="anchor" aria-label="anchor" href="#arg-identifier-column"></a></dt>
 <dd><p>(string, optional) With supplementary_file: inspect the file keyed by this column (exact header text from identifier_candidates). A column the file lacks, or whose values repeat or are empty, is reported as a refusal with identifier_choice_refused. NULL omits it.</p></dd>
+
+<dt id="arg-platform">platform<a class="anchor" aria-label="anchor" href="#arg-platform"></a></dt>
+<dd><p>(string, optional) For a series on several platforms (GEO writes one series matrix per platform), the GPL to read, e.g. GPL96. Without it such a series is refused (invalid_argument, field platform) with details.platforms. Links and recipes record it. NULL omits it.</p></dd>
 
 <dt id="arg-supplementary-file">supplementary_file<a class="anchor" aria-label="anchor" href="#arg-supplementary-file"></a></dt>
 <dd><p>(string, optional) Exact decoded basename from this series' listing, including its extension. No path, URL or percent encoding. NULL omits it.</p></dd>

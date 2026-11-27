@@ -10,6 +10,7 @@ matrix generation or recipe-library write.
 gf_geo_chat_schema(
     session,
     `accession`,
+    `platform` = NULL,
     `supplementary_file` = NULL,
     progress_callback = NULL
 )
@@ -25,6 +26,13 @@ gf_geo_chat_schema(
 - accession:
 
   (string) GEO series accession.
+
+- platform:
+
+  (string, optional) For a series on several platforms (GEO writes one
+  series matrix per platform), the GPL to read, e.g. GPL96. Without it
+  such a series is refused (invalid_argument, field platform) with
+  details.platforms. Links and recipes record it. NULL omits it.
 
 - supplementary_file:
 

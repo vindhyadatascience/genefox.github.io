@@ -8,10 +8,11 @@ The plugin is Apache-2.0 (see [LICENSE](assets/plugin-LICENSE.txt) and [NOTICE](
 
 ## CLI setup
 
-This is version 0.1.0 of the plugin. It needs the GeneFox 1.1.0 CLI (or newer) with its
-resources; the GeneFox documentation describes how to obtain it. You can
-install the plugin first: when the CLI is missing, the setup skill offers a visible
-command for your approval:
+This is version 0.1.0 of the plugin. It requires GeneFox CLI 1.1.2 or newer with its
+resources. Get the CLI from the [GeneFox downloads page](https://genefox.app/download/)
+and follow the [CLI installation guide](https://genefox.app/docs/install/). You can
+install the plugin first. When the CLI is missing, the setup skill offers this command
+for your approval:
 
 ```sh
 "<installed-plugin-root>/bin/genefox-install"
@@ -34,7 +35,9 @@ installer adds its bin directory to the user PATH. Pass `--prefix DIR` on POSIX 
 `-Prefix DIR -NoModifyPath` on Windows to use another destination. The plugin installer
 always uses the pinned release location and signing key: it refuses `--base` and
 `--pubkey-file` (`-Base`, `-PubkeyFile` or `GENEFOX_CLI_BASE` on Windows) and every
-account-helper option; run the release installer yourself for those. The `libexec/`
+account-helper option; run the release installer yourself for those. On macOS it stages the
+release's signed account-helper bundle, verified, beside the CLI and registers nothing; the
+plugin's genefox registers it the first time it needs the helper. The `libexec/`
 release verifiers are source-identical to the repository release installers.
 After a successful install, restart or reconnect the GeneFox MCP server in your client
 and run `bin/genefox-check`. A signed public release must be available; this package
@@ -49,13 +52,13 @@ contains no CLI binary. You can also supply an existing CLI through `GENEFOX_BIN
 5. `/Applications/GeneFox.app/Contents/Helpers/genefox` (the macOS app's embedded copy, when your app version includes it).
 6. `~/Applications/GeneFox.app/Contents/Helpers/genefox`.
 
-The macOS app's copy, including the Mac App Store version's, runs in its own App Sandbox. It reads its resources from the app, so it needs no other setup, but it cannot read your working directory, and it writes only to its own container and the GeneFox group container. For that copy the launcher drops a `GENEFOX_OUTPUT_DIR` outside the group container, and figures and exports go to `~/Library/Group Containers/6NXG8V2R8W.com.vds.GeneFox/Agent Output/` (the app's Settings shows it in Finder). The standalone CLI has none of these limits. The app finds its resources only when it is installed in `/Applications`.
+The Mac App Store app's copy runs in its own App Sandbox. It reads its resources from the app, so it needs no other setup, but it cannot read your working directory, and it writes only to its own container and the GeneFox group container. For that copy the launcher drops a `GENEFOX_OUTPUT_DIR` outside the group container, and figures and exports go to `~/Library/Group Containers/6NXG8V2R8W.com.vds.GeneFox/Agent Output/` (the app's Settings shows it in Finder). That copy finds its resources only when the app is installed in `/Applications`.
 
 If none matches, the launcher offers the bundled explicit installer or `GENEFOX_BIN` and exits 127.
 
 ### Windows
 
-The launcher and check are POSIX shell scripts, and `bin/genefox-launch.cmd` is the launcher's Windows twin, with the same search order (`GENEFOX_BIN`, `genefox.exe` on `PATH`, then `%LOCALAPPDATA%\Programs\GeneFox\bin\genefox.exe`) and the same message and exit status 127. No manifest names it. On Windows, Claude Code runs the MCP command `${CLAUDE_PLUGIN_ROOT}/bin/genefox-launch` without a shell, and the bare name resolves to the `.cmd` beside the script (verified with Claude Code 2.1.268). The SessionStart hook stays the POSIX `genefox-check`, because Claude Code runs hook commands through Git Bash on Windows. Keep `bin/*.cmd` in CRLF; `.gitattributes` enforces it.
+The launcher and check are POSIX shell scripts, and `bin/genefox-launch.cmd` is the launcher's Windows twin, with the same search order (`GENEFOX_BIN`, `genefox.exe` on `PATH`, then `%LOCALAPPDATA%\Programs\GeneFox\bin\genefox.exe`) and the same message and exit status 127. No manifest names it. On Windows, Claude Code runs the MCP command `${CLAUDE_PLUGIN_ROOT}/bin/genefox-launch` without a shell, and the bare name resolves to the `.cmd` beside the script (verified with Claude Code 2.1.268). The SessionStart hook stays the POSIX `genefox-check`, because Claude Code runs hook commands through Git Bash on Windows. Keep `bin/*.cmd` in CRLF; `.gitattributes` enforces it. Claude Desktop's chat loads neither this plugin's hook nor its skills: there GeneFox ships as a Desktop extension (`.mcpb`) that bundles `genefox.exe`, with each skill as its own zip, so nothing there needs a shell.
 
 ## Install in Claude Code
 
@@ -83,10 +86,10 @@ Each skill lists its tools in its own `## Tools` section. This table repeats the
 | Skill | What it does | Tools |
 | --- | --- | --- |
 | `genefox-setup` | Sets up, checks and troubleshoots the server. | `account_status`, `list_coverage`, `list_operations` |
-| `genefox-tcga-gene` | One gene in TCGA/GDC cohorts: expression by group, tumor vs normal, pan-cancer, isoforms, cohort and case exploration. | `tcga_projects`, `tcga_expression`, `tcga_tumor_normal`, `tcga_pan_cancer_expression`, `tcga_compare_cohorts`, `tcga_gene_isoforms`, `tcga_cohort_summary`, `tcga_cases`, `tcga_case_detail`, `tcga_case_expression`, `tcga_sample_pca` |
+| `genefox-tcga-gene` | One gene in TCGA/GDC cohorts: expression by group, tumor vs normal, pan-cancer, isoforms, cohort and case exploration. | `tcga_projects`, `tcga_expression`, `tcga_tumor_normal`, `tcga_pan_cancer_expression`, `tcga_compare_cohorts`, `tcga_gene_isoforms`, `gdc_project_summary`, `tcga_cohort_summary`, `tcga_cohort_composition`, `tcga_cases`, `tcga_case_detail`, `tcga_case_expression`, `tcga_sample_pca` |
 | `genefox-survival` | Kaplan-Meier curves with log-rank and Cox results. | `tcga_survival`, `tcga_pan_cancer_survival`, `geo_survival` |
 | `genefox-differential` | Multi-gene work: differential expression, heatmaps, top correlates, gene signatures. | `tcga_differential_expression`, `tcga_heatmap`, `tcga_top_correlates`, `tcga_gene_signature`, `list_signature_presets`, `imported_de_enrichment` |
-| `genefox-geo` | Finds and analyzes GEO series. | `geo_search`, `geo_finder_plan`, `geo_dataset_details`, `geo_supplementary_layout`, `geo_series_expression`, `geo_gene_correlation`, `geo_top_correlates`, `geo_heatmap`, `geo_sample_pca`, `geo_collection_summary` |
+| `genefox-geo` | Finds and analyzes GEO series. | `geo_search`, `geo_finder_plan`, `geo_dataset_details`, `geo_supplementary_layout`, `geo_series_expression`, `geo_gene_correlation`, `geo_top_correlates`, `geo_heatmap`, `geo_numeric_series`, `geo_sample_pca`, `geo_collection_summary` |
 | `genefox-reference` | Reference data: GTEx, Human Protein Atlas, CCLE, Treehouse, Expression Atlas, ArrayExpress, ToxicoDB, cBioPortal. | `gene_info`, `gtex_tissue_expression`, `hpa_gene`, `reference_ccle_expression`, `reference_treehouse_expression`, `reference_expression_atlas`, `reference_expression_atlas_catalog`, `toxicodb_search`, `toxicodb_experiments`, `toxicodb_analysis`, `arrayexpress_search`, `arrayexpress_details`, `arrayexpress_expression`, `cbioportal_studies`, `cbioportal_composition`, `cbioportal_expression`, `cbioportal_alterations`, `cbioportal_cross_study_mutations`, `cbioportal_significantly_mutated_genes`, `cbioportal_structural_variants`, `cbioportal_treatment_counts`, `cbioportal_mutation_burden` |
 | `genefox-reporting` | How to report results faithfully, and how to plan questions and open app links. | `open_destination`, `tcga_ask_plan`, `tcga_validate_query`, `geo_ask_plan`, `tcga_chat_schema`, `geo_chat_schema` |
 
@@ -110,17 +113,17 @@ Tool results can contain text from third parties, such as GEO sample labels and 
 
 The plugin starts the server with `--no-model-tools`. The agent host supplies the model; plugins never offer GeneFox's local or cloud model tools. They remain in the GeneFox app and the CLI. GeneFox's deterministic planning aids stay: `tcga_ask_plan`, `geo_ask_plan`, `tcga_validate_query` and the chat schemas give the agent the app's parser, policy and cohort capabilities to work within.
 
-The plugin enables nothing privileged. It pre-approves no tools, so each host keeps its normal permission prompts. The launcher never installs the CLI or passes `--enable-legacy-tools` or `--imported-store`; installation requires the explicit command approved by the user. GeneFox Pro needs a linked GeneFox account, which the 1.1.0 CLI cannot use outside the GeneFox app, so the server lists no Pro tools and the plugin cannot grant them; arguments a tool schema marks "GeneFox Pro" are refused. Free tools need no GeneFox login. The server owns the network allowlist, resource integrity and output policy; the GeneFox MCP server guide in the GeneFox documentation describes the full model.
+The plugin enables nothing privileged. It pre-approves no tools, so each host keeps its normal permission prompts. The launcher never installs the CLI or passes `--enable-legacy-tools` or `--imported-store`; installation requires the explicit command approved by the user. GeneFox Pro and licensed curated datasets need this computer linked to a GeneFox account through the GeneFox account helper (`genefox helper link`, approved by the person at genefox.app/link) and each dataset or capability approved by the person with a passkey (`genefox helper approve-access`, approved at genefox.app/agent-access); until then the server lists no Pro tools, and the plugin can neither link nor approve. Every Pro check fails closed: arguments a tool schema marks "GeneFox Pro" are refused without a live grant, and `account_status` says what the person must do next. Free tools need no GeneFox login. The server owns the network allowlist, resource integrity and output policy; the [GeneFox MCP server guide](https://genefox.app/docs/) describes the full model.
 
 ## Timeouts and output
 
-`.mcp.json` sets Claude Code's `timeout` to 960000 ms, and `.codex-mcp.json` sets Codex's per-tool `tool_timeout_sec` to 960 seconds (16 minutes). Codex's separate `startup_timeout_sec` is 30 seconds. OpenCode's `opencode/opencode.json` sets its per-server `timeout` to 960000 ms, which bounds every tool call. The server's longest per-call deadline is 900 seconds, leaving 60 seconds of transport margin. Cold calls download and parse large public datasets and can take minutes. A shorter host timeout cuts them off with a request-timed-out error. Claude Code's separate startup limit is `MCP_TIMEOUT`, for example `MCP_TIMEOUT=30000 claude`. See the client guide in the GeneFox documentation and [Codex MCP settings](https://developers.openai.com/codex/mcp).
+`.mcp.json` sets Claude Code's `timeout` to 960000 ms, and `.codex-mcp.json` sets Codex's per-tool `tool_timeout_sec` to 960 seconds (16 minutes). Codex's separate `startup_timeout_sec` is 30 seconds. OpenCode's `opencode/opencode.json` sets its per-server `timeout` to 960000 ms, which bounds every tool call. The server's longest per-call deadline is 900 seconds, leaving 60 seconds of transport margin. Cold calls download and parse large public datasets and can take minutes. A shorter host timeout cuts them off with a request-timed-out error. Claude Code's separate startup limit is `MCP_TIMEOUT`, for example `MCP_TIMEOUT=30000 claude`. See the client setup guide in the [GeneFox developer docs](https://genefox.app/docs/) and [Codex MCP settings](https://developers.openai.com/codex/mcp).
 
-Claude Code writes figures and exports to `${CLAUDE_PLUGIN_DATA}/output` through `GENEFOX_OUTPUT_DIR`. Codex forwards an explicit `GENEFOX_OUTPUT_DIR` and otherwise the shared launcher uses `~/GeneFox/agent-output`; its MCP configuration uses a relative launcher and `cwd`, because Codex does not expand Claude plugin variables there. GeneFox never overwrites existing files. The macOS app's sandboxed copy writes to its group container instead (see the lookup order above).
+Claude Code writes figures and exports to `${CLAUDE_PLUGIN_DATA}/output` through `GENEFOX_OUTPUT_DIR`. Codex forwards an explicit `GENEFOX_OUTPUT_DIR` and otherwise the shared launcher uses `~/GeneFox/agent-output`; its MCP configuration uses a relative launcher and `cwd`, because Codex does not expand Claude plugin variables there. GeneFox never overwrites existing files. The Mac App Store app's sandboxed copy writes to its group container instead (see the lookup order above).
 
 ## Troubleshooting
 
-Run `bin/genefox-check` from the plugin directory. It prints the binary path and version, runs `genefox doctor`, and ends with `doctor: healthy` or `doctor: unhealthy`. It exits 0 only when the binary is found and doctor passes. A SessionStart hook runs `genefox-check --quiet`: it is silent when the CLI is current and healthy, offers one install line when missing, and warns when the CLI is older than 1.1.0 or its version cannot be read. Neither mode installs anything.
+Run `bin/genefox-check` from the plugin directory. It prints the binary path and version, runs `genefox doctor`, and ends with `doctor: healthy` or `doctor: unhealthy`. It exits 0 only when the binary is found and doctor passes. A SessionStart hook runs `genefox-check --quiet`: it is silent when the CLI is current and healthy, offers one install line when missing, and warns when the CLI is older than 1.1.2 or its version cannot be read. Neither mode installs anything.
 
 - Binary missing or too old: approve the explicit bundled installer command, or set `GENEFOX_BIN` to an existing current executable.
 - Resource or font failures: use a complete install, or point `GENEFOX_RESOURCES` at a complete scientific resources directory.

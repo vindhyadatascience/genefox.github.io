@@ -471,6 +471,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#numeric-dosetime-series" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Numeric dose/time series
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#rich-shell-arguments-and-schema-help" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -778,6 +789,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#numeric-dosetime-series" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Numeric dose/time series
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#rich-shell-arguments-and-schema-help" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -831,9 +853,10 @@
 </code></pre></div>
 <p>Add <code>&lt;prefix&gt;/bin</code> to <code>PATH</code>; resource discovery also works through a symlink to that binary.</p>
 <h2 id="the-macos-apps-copy">The macOS app's copy<a class="headerlink" href="#the-macos-apps-copy" title="Permanent link">&para;</a></h2>
-<p>The macOS app embeds <code>genefox</code> at <code>GeneFox.app/Contents/Helpers/genefox</code>, so a Mac App Store user needs no separate install. That
-copy runs in its own App Sandbox, as <code>com.vds.GeneFox.cli</code> (<code>com.vds.GeneFox.cli.dev</code> in
-development builds):</p>
+<p>The macOS app embeds <code>genefox</code> at <code>GeneFox.app/Contents/Helpers/genefox</code>, so a Mac App Store user needs no separate install. It is
+<code>com.vds.GeneFox.cli</code> (<code>com.vds.GeneFox.cli.dev</code> in development builds). In the direct-download
+(Developer ID) app it is unsandboxed and behaves like the standalone CLI.
+In the Mac App Store app it runs in its own App Sandbox:</p>
 <ul>
 <li>It reads its scientific resources from the app's <code>locus_Locus.bundle</code> and its report
   resources from <code>Contents/Resources/locus_genefox.bundle</code>. The sandbox lets it read the
@@ -1105,6 +1128,18 @@ same matrix and controls. Multiple strips and count-normalized input use that sa
 with the interface difference disclosed. GEO heatmap recipes remain unavailable, matching
 the app's in-memory series pane. The CSV uses the app's bounded displayed-cell projection
 and reports its unavailability above the portable export limit.</p>
+<h2 id="numeric-dosetime-series">Numeric dose/time series<a class="headerlink" href="#numeric-dosetime-series" title="Permanent link">&para;</a></h2>
+<p><code>geo_numeric_series</code> draws expression against a numeric dose or time, the same view the apps offer under GEO › Expression › Dose / time series. Its result carries the
+<code>numeric_series_descriptive</code> method hint.</p>
+<p>For GSE119933, pass an exact probe, <code>x_key: "concentration"</code>, <code>x_unit: "microM"</code>,
+<code>series_by: "sample type"</code>, and <code>filters: {"compound": ["Wy"]}</code>. Multiple filter
+characteristics combine with AND, so shared concentration levels cannot mix compounds.
+Median/no-band is the default. Mean bands are <code>sd</code>, <code>sem</code>, or pointwise Student-t
+<code>ci95</code> with their assumptions and n disclosed. No response model is fitted.
+Log x refuses zero or negative levels. Missing metadata/expression omissions are named;
+nonempty unit mismatches refuse rather than guessing a conversion. Ctrl positions are
+nominal author metadata, never inferred untreated doses. CSV/HTML and native PNG/SVG/TIFF
+use the same frozen data and renderer as the app; no saved recipe is claimed.</p>
 <h2 id="rich-shell-arguments-and-schema-help">Rich shell arguments and schema help<a class="headerlink" href="#rich-shell-arguments-and-schema-help" title="Permanent link">&para;</a></h2>
 <p><code>genefox run &lt;tool&gt; --help</code> shows the arguments from that tool's live schema,
 including required fields, defaults, types and descriptions. Hidden tools receive

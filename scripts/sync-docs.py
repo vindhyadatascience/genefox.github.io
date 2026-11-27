@@ -43,9 +43,9 @@ def drop_contributor_notes(text):
     text = text.replace(" with FoxCore's `CuratedPackageValidator`, the one authority for the data rules", '')
     text = text.replace('an assembled curated package (`Scripts/curated/assemble.py --out`: ', 'an assembled curated package (')
     text = text.replace('the same FoxCore calls the app', 'the same calls the app')
-    text = re.sub(r'both app\s+faces', 'the apps', text).replace(' (`ExportFileName`)', '')
+    text = re.sub(r'both\s+app\s+faces', 'the apps', text).replace(' (`ExportFileName`)', '')
     text = text.replace('the PDF faces (', 'the PDF fonts (')
-    text = text.replace(' (rule M29)', '')
+    text = re.sub(r'\s*\(rule M\d+\)', '', text)
     text = text.replace('`Tools/genefox/Resources` is copied into the shared `locus_GenefoxTools` resource bundle. It holds',
                         'The `locus_GenefoxTools` resource bundle holds')
     text = text.replace(" ([Tools/genefox-helper/README.md](../genefox-helper/README.md))", '')
@@ -62,24 +62,36 @@ def drop_contributor_notes(text):
 
 def drop_unreleased(text):
     """Keep public pages to features released in this version (compiled-dark and QA-only features stay out)."""
+    text = re.sub(r'and they are dark in 1\.1\.', 'and they are not available in this version yet.', text)
+    # A maintainer's check script that is not shipped.
+    text = re.sub(r'\*\*Check the account helper from Codex\.\*\*.*?\n\n', '', text, flags=re.S)
+    # The direct-download Mac app is not released yet.
+    text = text.replace(' The copy in the direct-download app (the DMG from genefox.app) is not sandboxed and behaves'
+                        ' like the standalone CLI, which has none of these limits; the launcher tells the two apart by'
+                        " the copy's signature.", '')
     if '## Numeric dose/time series (QA preview)' in text:
         text = cut(text, '## Numeric dose/time series (QA preview)', '## Rich shell arguments')
     if '- **Figure color scale (GeneFox Pro; dark in 1.1.0).**' in text:
         text = cut(text, '- **Figure color scale (GeneFox Pro; dark in 1.1.0).**', '- **A heatmap opened from a differential-expression result**')
         text = cut(text, '- **Figure annotations (GeneFox Pro; dark in 1.1.0).**', '- **Figure axes (GeneFox Pro).**')
     if 'This build registers three Pro tools' in text:
-        text = cut(text, 'This build registers three Pro tools', '`account_status`\n',
+        text = cut(text, 'This build registers three Pro tools', '`account_status` reports the current link state',
                    'Pro tools: `batch_explorer_run`, `publication_studio_export`, `dataset_radar_check` and\n'
                    '`dose_response`. Without a live grant a Pro tool is not listed, and a direct call is refused\n'
                    'with `entitlement_required` before any file is opened. `genefox curated dose <view> <package-dir>`\n'
                    'runs `dose_response` from a terminal.\n\n')
         text = cut(text, 'Two account services have headless surfaces too', '## Account and cloud authority',
                    '`lab_collaboration_status`, `cloud_sync_status`, `cloud_sync_now` and `cloud_sync_store` are\n'
-                   'free. They need a linked account, so in this version they report that none is linked.\n\n')
+                   'free. Lab collaboration and project cloud sync are not available in this version yet, so these\n'
+                   'tools report that rather than doing anything.\n\n')
     return text
 
 
 def public(text):
+    # The site's mcp page leaves out the guide's Plugin section; plugins.md is that page.
+    text = text.replace('[Plugin](#plugin)', '[Plugin](plugins.md)')
+    # Internal design notes are not published; keep the words, drop the link.
+    text = re.sub(r'\[([^\]]+)\]\(MCPPrivateAuthority2026-10\.md\)', r'\1', text)
     text = re.sub(r' \(RNABrowser-[^\n)]+;\n`[^`]+`\)', '', text)
     text = text.replace("the app's `Sources/Locus/Resources`", "the app's scientific resources directory")
     text = text.replace('`Sources/Locus/Resources`', "the app's scientific resources directory")

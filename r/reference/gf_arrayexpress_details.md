@@ -12,6 +12,7 @@ metadata still listed. Latency: 2-10 s. Free; no Pro capability.
 gf_arrayexpress_details(
     session,
     `accession`,
+    `sample_offset` = NULL,
     progress_callback = NULL
 )
 ```
@@ -26,6 +27,12 @@ gf_arrayexpress_details(
 - accession:
 
   (string) ArrayExpress accession, e.g. E-MTAB-797.
+
+- sample_offset:
+
+  (integer, optional; default 0; range 0..1000000) Index of the first
+  sample row to return (pages of 200; next_sample_offset gives the next
+  page). NULL omits it.
 
 - progress_callback:
 

@@ -28,6 +28,7 @@
 <url><loc>https://genefox.app/r/reference/gf_cbioportal_treatment_counts.html</loc></url>
 <url><loc>https://genefox.app/r/reference/gf_client.html</loc></url>
 <url><loc>https://genefox.app/r/reference/gf_experiment.html</loc></url>
+<url><loc>https://genefox.app/r/reference/gf_gdc_project_summary.html</loc></url>
 <url><loc>https://genefox.app/r/reference/gf_gene_info.html</loc></url>
 <url><loc>https://genefox.app/r/reference/gf_geo_chat_schema.html</loc></url>
 <url><loc>https://genefox.app/r/reference/gf_geo_collection_summary.html</loc></url>
@@ -35,6 +36,7 @@
 <url><loc>https://genefox.app/r/reference/gf_geo_finder_plan.html</loc></url>
 <url><loc>https://genefox.app/r/reference/gf_geo_gene_correlation.html</loc></url>
 <url><loc>https://genefox.app/r/reference/gf_geo_heatmap.html</loc></url>
+<url><loc>https://genefox.app/r/reference/gf_geo_numeric_series.html</loc></url>
 <url><loc>https://genefox.app/r/reference/gf_geo_sample_pca.html</loc></url>
 <url><loc>https://genefox.app/r/reference/gf_geo_search.html</loc></url>
 <url><loc>https://genefox.app/r/reference/gf_geo_series_expression.html</loc></url>
@@ -59,6 +61,7 @@
 <url><loc>https://genefox.app/r/reference/gf_tcga_case_expression.html</loc></url>
 <url><loc>https://genefox.app/r/reference/gf_tcga_cases.html</loc></url>
 <url><loc>https://genefox.app/r/reference/gf_tcga_chat_schema.html</loc></url>
+<url><loc>https://genefox.app/r/reference/gf_tcga_cohort_composition.html</loc></url>
 <url><loc>https://genefox.app/r/reference/gf_tcga_cohort_summary.html</loc></url>
 <url><loc>https://genefox.app/r/reference/gf_tcga_compare_cohorts.html</loc></url>
 <url><loc>https://genefox.app/r/reference/gf_tcga_differential_expression.html</loc></url>

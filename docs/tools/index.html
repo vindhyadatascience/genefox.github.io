@@ -468,6 +468,12 @@ returns; <code>tools/list</code> also returns each tool's full description and i
 <td>Open a GEO series (GSE) as GeneFox's GEO Expression screen does and report one gene or probe: its distribution, or grouped by a sample characteristic with GeneFox's test line and figure, split by a second characteristic (two-factor view), or, for a continuous characteristic left unbinned, the scatter of expression against it.</td>
 </tr>
 <tr>
+<td><code>geo_numeric_series</code></td>
+<td>free</td>
+<td>900</td>
+<td>Expression against numeric dose or time, with replicates and connected descriptive summaries.</td>
+</tr>
+<tr>
 <td><code>tcga_pan_cancer_expression</code></td>
 <td>free</td>
 <td>300</td>
@@ -507,7 +513,7 @@ returns; <code>tools/list</code> also returns each tool's full description and i
 <td><code>account_status</code></td>
 <td>free</td>
 <td>300</td>
-<td>Report what this GeneFox server can do for your account: whether it is linked to a GeneFox account, which GeneFox Pro capabilities are granted (none unless linked), and the build flavor.</td>
+<td>Report the account link, granted capabilities such as Dose-Response, and build flavor.</td>
 </tr>
 <tr>
 <td><code>local_model_status</code></td>
@@ -532,6 +538,12 @@ returns; <code>tools/list</code> also returns each tool's full description and i
 <td>free</td>
 <td>300</td>
 <td>A GDC cohort's clinical make-up, as GeneFox's TCGA Summary tab shows it: case counts by sex at birth, vital status, stage, grade, race, ethnicity, age group, diagnosis and disease type (a variable with nothing reported is omitted), with a ranked-bar figure of one variable.</td>
+</tr>
+<tr>
+<td><code>tcga_cohort_composition</code></td>
+<td>free</td>
+<td>300</td>
+<td>What a TCGA or other GDC project's expression samples are: cancer models, patient specimens (tumor and normal) and other/unclassified material, each counted in samples, distinct source cases (GDC case_id, never barcodes) and models, with sample types, model specimen types, primary sites and disease types, the dataset snapshot and why each group is or is not analysed.</td>
 </tr>
 <tr>
 <td><code>tcga_top_correlates</code></td>
@@ -585,7 +597,7 @@ returns; <code>tools/list</code> also returns each tool's full description and i
 <td><code>arrayexpress_search</code></td>
 <td>free</td>
 <td>300</td>
-<td>Search EMBL-EBI ArrayExpress (BioStudies) for expression studies, as GeneFox's ArrayExpress source does, returning accession, title and release date for each.</td>
+<td>Search EMBL-EBI ArrayExpress (BioStudies) for expression studies, as GeneFox's ArrayExpress source does, returning accession, title, release date and sample count for each.</td>
 </tr>
 <tr>
 <td><code>arrayexpress_details</code></td>
@@ -610,6 +622,12 @@ returns; <code>tools/list</code> also returns each tool's full description and i
 <td>free</td>
 <td>300</td>
 <td>List the GDC projects (cohorts) GeneFox's TCGA tab offers, grouped by program (TCGA, TARGET, CPTAC, ...) with case and file counts, primary site and disease type, and whether this server's per-cohort tools accept each.</td>
+</tr>
+<tr>
+<td><code>gdc_project_summary</code></td>
+<td>free</td>
+<td>300</td>
+<td>What a GDC project holds, for ANY GDC project (e.g. MMRF-COMMPASS, CPTAC-3, TCGA-BRCA): case count, open and controlled file counts by data type and workflow, the cases with open STAR - Counts RNA-seq, and how many cases have each key clinical field (vital status, days to death or follow-up, age, ISS and AJCC stage, treatment), in the whole project and within the open RNA cohort.</td>
 </tr>
 <tr>
 <td><code>tcga_cases</code></td>
@@ -883,7 +901,7 @@ returns; <code>tools/list</code> also returns each tool's full description and i
 </tr>
 </tbody>
 </table>
-<p>71 tools: 66 free, 5 legacy.</p>
+<p>74 tools: 69 free, 5 legacy.</p>
 <!-- END TOOL CATALOGUE -->
 
 <p>See the <a href="../mcp/">MCP guide</a> for arguments, results, limits and errors.</p>

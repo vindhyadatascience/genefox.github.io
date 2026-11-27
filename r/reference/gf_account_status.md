@@ -1,8 +1,7 @@
-# Report what this GeneFox server can do for your account: whether it is linked to a GeneFox account, which...
+# Report the account link, granted capabilities such as Dose-Response, and build flavor
 
-Report what this GeneFox server can do for your account: whether it is
-linked to a GeneFox account, which GeneFox Pro capabilities are granted
-(none unless linked), and the build flavor. No arguments. Instant.
+Report the account link, granted capabilities such as Dose-Response, and
+build flavor. No arguments.
 
 ## Usage
 

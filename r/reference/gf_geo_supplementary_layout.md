@@ -18,6 +18,7 @@ gf_geo_supplementary_layout(
     session,
     `accession`,
     `identifier_column` = NULL,
+    `platform` = NULL,
     `supplementary_file` = NULL,
     progress_callback = NULL
 )
@@ -40,6 +41,13 @@ gf_geo_supplementary_layout(
   this column (exact header text from identifier_candidates). A column
   the file lacks, or whose values repeat or are empty, is reported as a
   refusal with identifier_choice_refused. NULL omits it.
+
+- platform:
+
+  (string, optional) For a series on several platforms (GEO writes one
+  series matrix per platform), the GPL to read, e.g. GPL96. Without it
+  such a series is refused (invalid_argument, field platform) with
+  details.platforms. Links and recipes record it. NULL omits it.
 
 - supplementary_file:
 

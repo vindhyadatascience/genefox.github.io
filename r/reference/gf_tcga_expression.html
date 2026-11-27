@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">genefox</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -65,6 +65,7 @@
 <span>    `recipe` <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>    `saved_chart` <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>    `second_gene` <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>    `selection` <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>    `show_caption_color_keys` <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>    `show_figure_legends` <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>    `show_row_counts` <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -159,6 +160,9 @@
 
 <dt id="arg-second-gene">second_gene<a class="anchor" aria-label="anchor" href="#arg-second-gene"></a></dt>
 <dd><p>(string, optional) A second gene for sample-by-sample expression correlation (Pearson r or Spearman rho). NULL omits it.</p></dd>
+
+<dt id="arg-selection">selection<a class="anchor" aria-label="anchor" href="#arg-selection"></a></dt>
+<dd><p>(object, optional) Select the cohort by material and cancer context instead of the default patient tumor + normal samples (the GDC sample metadata, never barcodes; see tcga_cohort_composition for the labels). Models are one observation per model sample and never pooled with patient tissue: two or more materials need compare_by material. Survival stays with patient baseline tumors. NULL omits it.</p></dd>
 
 <dt id="arg-show-caption-color-keys">show_caption_color_keys<a class="anchor" aria-label="anchor" href="#arg-show-caption-color-keys"></a></dt>
 <dd><p>(boolean, optional; default true) Figure style: a table caption carries the sentence explaining the figure's colors. NULL omits it.</p></dd>

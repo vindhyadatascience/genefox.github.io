@@ -35,9 +35,10 @@ Add `<prefix>/bin` to `PATH`; resource discovery also works through a symlink to
 
 ## The macOS app's copy
 
-The macOS app embeds `genefox` at `GeneFox.app/Contents/Helpers/genefox`, so a Mac App Store user needs no separate install. That
-copy runs in its own App Sandbox, as `com.vds.GeneFox.cli` (`com.vds.GeneFox.cli.dev` in
-development builds):
+The macOS app embeds `genefox` at `GeneFox.app/Contents/Helpers/genefox`, so a Mac App Store user needs no separate install. It is
+`com.vds.GeneFox.cli` (`com.vds.GeneFox.cli.dev` in development builds). In the direct-download
+(Developer ID) app it is unsandboxed and behaves like the standalone CLI.
+In the Mac App Store app it runs in its own App Sandbox:
 
 - It reads its scientific resources from the app's `locus_Locus.bundle` and its report
   resources from `Contents/Resources/locus_genefox.bundle`. The sandbox lets it read the
@@ -310,6 +311,21 @@ same matrix and controls. Multiple strips and count-normalized input use that sa
 with the interface difference disclosed. GEO heatmap recipes remain unavailable, matching
 the app's in-memory series pane. The CSV uses the app's bounded displayed-cell projection
 and reports its unavailability above the portable export limit.
+
+## Numeric dose/time series
+
+`geo_numeric_series` draws expression against a numeric dose or time, the same view the apps offer under GEO › Expression › Dose / time series. Its result carries the
+`numeric_series_descriptive` method hint.
+
+For GSE119933, pass an exact probe, `x_key: "concentration"`, `x_unit: "microM"`,
+`series_by: "sample type"`, and `filters: {"compound": ["Wy"]}`. Multiple filter
+characteristics combine with AND, so shared concentration levels cannot mix compounds.
+Median/no-band is the default. Mean bands are `sd`, `sem`, or pointwise Student-t
+`ci95` with their assumptions and n disclosed. No response model is fitted.
+Log x refuses zero or negative levels. Missing metadata/expression omissions are named;
+nonempty unit mismatches refuse rather than guessing a conversion. Ctrl positions are
+nominal author metadata, never inferred untreated doses. CSV/HTML and native PNG/SVG/TIFF
+use the same frozen data and renderer as the app; no saved recipe is claimed.
 
 ## Rich shell arguments and schema help
 

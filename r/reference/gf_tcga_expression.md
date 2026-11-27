@@ -40,6 +40,7 @@ gf_tcga_expression(
     `recipe` = NULL,
     `saved_chart` = NULL,
     `second_gene` = NULL,
+    `selection` = NULL,
     `show_caption_color_keys` = NULL,
     `show_figure_legends` = NULL,
     `show_row_counts` = NULL,
@@ -237,6 +238,15 @@ gf_tcga_expression(
 
   (string, optional) A second gene for sample-by-sample expression
   correlation (Pearson r or Spearman rho). NULL omits it.
+
+- selection:
+
+  (object, optional) Select the cohort by material and cancer context
+  instead of the default patient tumor + normal samples (the GDC sample
+  metadata, never barcodes; see tcga_cohort_composition for the labels).
+  Models are one observation per model sample and never pooled with
+  patient tissue: two or more materials need compare_by material.
+  Survival stays with patient baseline tumors. NULL omits it.
 
 - show_caption_color_keys:
 

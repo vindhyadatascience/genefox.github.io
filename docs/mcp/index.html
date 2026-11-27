@@ -1088,20 +1088,45 @@ below says how to raise its limit.</p>
 <p>I could not verify the file's location or Claude Desktop's tool-call timeout here; check
 Claude Desktop's documentation for both.</p>
 <h3 id="codex">Codex<a class="headerlink" href="#codex" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>codex<span class="w"> </span>mcp<span class="w"> </span>add<span class="w"> </span>genefox<span class="w"> </span>--env<span class="w"> </span><span class="nv">GENEFOX_OUTPUT_DIR</span><span class="o">=</span><span class="nv">$HOME</span>/genefox-out<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--<span class="w"> </span>/usr/local/bin/genefox<span class="w"> </span>mcp<span class="w"> </span>--resources<span class="w"> </span>/path/to/Resources
-</code></pre></div>
-<p>Or in <code>~/.codex/config.toml</code>:</p>
+<p>The Codex CLI, the IDE extension and the desktop app all read <code>~/.codex/config.toml</code>
+(<code>%USERPROFILE%\.codex\config.toml</code> on Windows). One entry serves all three. If you use the
+GeneFox Codex plugin (<a href="../plugins/">Plugin</a>), skip this: its entry would be shadowed.</p>
+<p>macOS and Linux, with the CLI from <code>install-genefox-cli.sh</code> (default prefix <code>~/.local</code>):</p>
 <div class="highlight"><pre><span></span><code><span class="k">[mcp_servers.genefox]</span>
-<span class="n">command</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/usr/local/bin/genefox"</span>
-<span class="n">args</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"mcp"</span><span class="p">,</span><span class="w"> </span><span class="s2">"--resources"</span><span class="p">,</span><span class="w"> </span><span class="s2">"/path/to/Resources"</span><span class="p">]</span>
-<span class="n">env</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">GENEFOX_OUTPUT_DIR</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">"/Users/you/genefox-out"</span><span class="w"> </span><span class="p">}</span>
+<span class="n">command</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/home/you/.local/bin/genefox"</span><span class="w">   </span><span class="c1"># macOS: /Users/you/.local/bin/genefox</span>
+<span class="n">args</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"mcp"</span><span class="p">,</span><span class="w"> </span><span class="s2">"--no-model-tools"</span><span class="p">]</span>
+<span class="n">env_vars</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"XDG_RUNTIME_DIR"</span><span class="p">,</span><span class="w"> </span><span class="s2">"XDG_STATE_HOME"</span><span class="p">,</span><span class="w"> </span><span class="s2">"GENEFOX_OUTPUT_DIR"</span><span class="p">]</span>
 <span class="n">startup_timeout_sec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">30</span>
 <span class="n">tool_timeout_sec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">960</span>
+<span class="n">default_tools_approval_mode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"auto"</span>
 </code></pre></div>
-<p>Codex documents defaults of <code>startup_timeout_sec = 10</code> and <code>tool_timeout_sec = 60</code>. A
-60-second tool timeout ends most cold GeneFox calls early, so raise it as shown. Check
-Codex's documentation for the current keys.</p>
+<p>Windows, with the CLI from <code>install-genefox-cli.ps1</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="k">[mcp_servers.genefox]</span>
+<span class="n">command</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'C:\Users\you\AppData\Local\Programs\GeneFox\bin\genefox.exe'</span>
+<span class="n">args</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"mcp"</span><span class="p">,</span><span class="w"> </span><span class="s2">"--no-model-tools"</span><span class="p">]</span>
+<span class="n">env_vars</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"GENEFOX_OUTPUT_DIR"</span><span class="p">]</span>
+<span class="n">startup_timeout_sec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">30</span>
+<span class="n">tool_timeout_sec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">960</span>
+<span class="n">default_tools_approval_mode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"auto"</span>
+</code></pre></div>
+<p>Or add it from a terminal and then add the other keys by hand:
+<code>codex mcp add genefox -- &lt;path to genefox&gt; mcp --no-model-tools</code>.</p>
+<ul>
+<li><strong><code>--no-model-tools</code></strong>: Codex brings its own model, so GeneFox's local-model conversation
+  tools stay off.</li>
+<li><strong><code>env_vars</code></strong>: Codex starts servers with a short list of variables (on macOS and Linux:
+  HOME, PATH, USER, LOGNAME, SHELL, LANG, LC_ALL, TERM, TMPDIR and TZ). genefox finds the
+  account helper without the XDG variables (it falls back to <code>/run/user/&lt;uid&gt;</code>), but forward
+  them if you set <code>XDG_STATE_HOME</code> or a non-standard <code>XDG_RUNTIME_DIR</code>. Windows passes what the
+  helper needs (<code>LOCALAPPDATA</code>, <code>USERPROFILE</code>).</li>
+<li><strong>Timeouts</strong>: Codex defaults to <code>startup_timeout_sec = 10</code> and <code>tool_timeout_sec = 60</code>. Cold
+  GeneFox calls take minutes, so raise both as shown.</li>
+<li><strong><code>default_tools_approval_mode</code></strong>: Codex accepts <code>auto</code>, <code>prompt</code>, <code>writes</code> and <code>approve</code>. Each
+  GeneFox tool declares <code>readOnlyHint</code>, plus <code>destructiveHint</code> when it deletes. Most analysis
+  tools write a figure or export into the output folder, so they are not read-only and <code>writes</code>
+  would ask before almost every call; <code>auto</code> is the quiet choice. Only the store and project
+  tools change saved data, and they are not available in this version yet.</li>
+</ul>
 <h3 id="opencode">OpenCode<a class="headerlink" href="#opencode" title="Permanent link">&para;</a></h3>
 <p>In <code>opencode.json</code> (or <code>opencode.jsonc</code>):</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
@@ -1449,29 +1474,22 @@ exports:</p>
 <code>dose_response</code>. Without a live grant a Pro tool is not listed, and a direct call is refused
 with <code>entitlement_required</code> before any file is opened. <code>genefox curated dose &lt;view&gt; &lt;package-dir&gt;</code>
 runs <code>dose_response</code> from a terminal.</p>
-<p><code>account_status</code>
-reports <code>linked: false</code>, <code>entitlement: "not_linked"</code>, <code>granted_capabilities: []</code> and
-<code>cloud_ai: "off"</code>, with the caveat "Linking a GeneFox account to this server is not
-available in this version."</p>
+<p><code>account_status</code> reports the current link state, verified capabilities, and the person's
+next step. To link, run <code>genefox helper link</code> and follow the prompts. The Mac App Store
+CLI uses the helper installed by the standalone CLI or the GeneFox Claude extension.</p>
 <p><code>lab_collaboration_status</code>, <code>cloud_sync_status</code>, <code>cloud_sync_now</code> and <code>cloud_sync_store</code> are
-free. They need a linked account, so in this version they report that none is linked.</p>
+free. Lab collaboration and project cloud sync are not available in this version yet, so these
+tools report that rather than doing anything.</p>
 <h2 id="account-and-cloud-authority">Account and cloud authority<a class="headerlink" href="#account-and-cloud-authority" title="Permanent link">&para;</a></h2>
-<p>Account linking, cloud retry and the dataset finder are <strong>not available</strong> in this build:</p>
-<ul>
-<li>
-<p><strong>Disabled by default.</strong> Each server context starts with an absent authority: no service,
-  no profile, no evidence. No production tool creates a privileged publication, no MCP
-  argument can supply a service, evidence or approval, and the authority is shut down at EOF.</p>
-</li>
-<li>
-<p><strong>One-use human approval.</strong> The design requires a decision made in the human helper's own
+<p>GeneFox 1.1.0 enables account linking through the helper. The MCP
+server checks grants through the helper and closes the authority at EOF. The
+state machine binds approval to the exact request.
+- <strong>One-use human approval.</strong> The design requires a decision made in the human helper's own
   interface for linking and for each cloud request. An approval is bound to one exact
-  request, host and authority generation, and is consumed when used.</p>
-</li>
-<li><strong>Model-run commands are never human approval.</strong> An agent running a terminal command, or a
+  request, host and authority generation, and is consumed when used.
+- <strong>Model-run commands are never human approval.</strong> An agent running a terminal command, or a
   model setting a <code>force</code>-style flag, is not the human decision the design requires. No tool
-  input can stand in for it.</li>
-</ul>
+  input can stand in for it.</p>
 <p>Local conversations (<code>tcga_ask_open</code>, <code>geo_ask_open</code>, <code>ask_turn</code>, <code>ask_close</code>) use only a
 host-owned local model and execute no analysis on their own. <code>local_model_status</code> reports
 whether a local model is ready. On the Linux build it reports

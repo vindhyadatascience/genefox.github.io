@@ -31,6 +31,10 @@ Generated GeneFox tool functions.
 ## TCGA
 
 ```{eval-rst}
+.. autofunction:: genefox.api.gdc_project_summary
+```
+
+```{eval-rst}
 .. autofunction:: genefox.api.tcga_case_detail
 ```
 
@@ -44,6 +48,10 @@ Generated GeneFox tool functions.
 
 ```{eval-rst}
 .. autofunction:: genefox.api.tcga_chat_schema
+```
+
+```{eval-rst}
+.. autofunction:: genefox.api.tcga_cohort_composition
 ```
 
 ```{eval-rst}
@@ -102,6 +110,10 @@ Generated GeneFox tool functions.
 
 ```{eval-rst}
 .. autofunction:: genefox.api.geo_gene_correlation
+```
+
+```{eval-rst}
+.. autofunction:: genefox.api.geo_numeric_series
 ```
 
 ```{eval-rst}
@@ -285,7 +297,7 @@ Generated GeneFox tool functions.
 
 # Getting started
 
-Install the GeneFox CLI 1.1.0 or later; it carries the GeneFox runtime, which is proprietary and not bundled with this package.
+Install GeneFox CLI 1.1.2 or newer using the [CLI installation guide](https://genefox.app/docs/install/). The CLI includes the proprietary GeneFox runtime.
 
 Then install the package:
 

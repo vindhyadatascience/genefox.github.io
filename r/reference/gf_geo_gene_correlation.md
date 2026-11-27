@@ -28,6 +28,7 @@ gf_geo_gene_correlation(
     `output_name` = NULL,
     `partner_gene` = NULL,
     `partner_probe` = NULL,
+    `platform` = NULL,
     `probe` = NULL,
     `show_caption_color_keys` = NULL,
     `show_figure_legends` = NULL,
@@ -150,6 +151,13 @@ gf_geo_gene_correlation(
 
   (string, optional) Second matrix row id (y axis); exactly one of
   partner_gene and partner_probe. NULL omits it.
+
+- platform:
+
+  (string, optional) For a series on several platforms (GEO writes one
+  series matrix per platform), the GPL to read, e.g. GPL96. Without it
+  such a series is refused (invalid_argument, field platform) with
+  details.platforms. Links and recipes record it. NULL omits it.
 
 - probe:
 

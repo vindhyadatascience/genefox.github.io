@@ -5,18 +5,20 @@ tidyverse-compatible tables and SummarizedExperiment adapters. The
 wrapper is MIT licensed; the GeneFox engine and native runtime remain
 proprietary and are obtained separately.
 
-This is version 1.1.0 of the package. It requires the GeneFox 1.1.0
-runtime (ABI 1, SDK contract 1), which is distributed with the GeneFox
-1.1.0 CLI; the GeneFox documentation describes how to install it.
+This is version 1.1.2 of the package. It requires GeneFox CLI 1.1.2 or
+newer, which includes the GeneFox runtime (ABI 1, SDK contract 1). Get
+the CLI from the [GeneFox downloads page](https://genefox.app/download/)
+and follow the [CLI installation
+guide](https://genefox.app/docs/install/).
 
 Install the release’s source package from GitHub:
 
 ``` r
 remotes::install_url(
-  "https://github.com/vindhyadatascience/genefox-r/releases/download/v1.1.0/genefox_1.1.0.tar.gz")
+  "https://github.com/vindhyadatascience/genefox-r/releases/download/v1.1.2/genefox_1.1.2.tar.gz")
 ```
 
-`pak::pak("url::https://github.com/vindhyadatascience/genefox-r/releases/download/v1.1.0/genefox_1.1.0.tar.gz")`
+`pak::pak("url::https://github.com/vindhyadatascience/genefox-r/releases/download/v1.1.2/genefox_1.1.2.tar.gz")`
 works too. Without remotes or pak, install `jsonlite` and `digest`
 first, then
 `install.packages("<that URL>", repos = NULL, type = "source")`.
@@ -50,7 +52,7 @@ supported SummarizedExperiment data. GeneFox owns statistical analysis
 and figure rendering; the R package preserves the results, provenance
 and figures.
 
-See the GeneFox documentation, and report problems in
+See the [R documentation](https://genefox.app/r/) and report problems in
 [issues](https://github.com/vindhyadatascience/genefox-r/issues). The
 export’s `genefox-source.json` records its source commit and runtime
 compatibility.
@@ -75,12 +77,10 @@ Building the tarball applies the package’s `.Rbuildignore` exclusions.
 The package check runs the files under `tests/`. Keep the runtime
 variable set to include the actual native and CLI transport checks.
 
-## GeneFox Pro in 1.1.0
+## GeneFox Pro
 
-GeneFox Pro needs a linked GeneFox account, and the 1.1.0 runtime offers
-no account linking outside the GeneFox app. Pro tools and Pro-only
-arguments (such as figure customization) are therefore not part of this
-package.
+GeneFox Pro needs a linked GeneFox account. Pro tools and Pro-only
+arguments (such as figure customization) are not part of this package.
 
 ## Data sources and terms
 

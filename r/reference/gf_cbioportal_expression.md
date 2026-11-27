@@ -4,11 +4,11 @@ One gene's mRNA expression in a curated cBioPortal study, one box per
 contributing program (the study's COHORT attribute: PBTA, TARGET, GTEx,
 TCGA, …), never pooled, as GeneFox's cBioPortal screen shows it,
 optionally restricted to one cancer-type subset (subset, from
-cbioportal_composition). Only studies that publish COHORT can be split
-(in this build's catalog: openpedcan_v15); any other is refused with the
-screen's reason. Values are the study's own profile (log2(value+1)), not
-GeneFox's TOIL scale. The figure is the app's PNG export. Latency: 10-90
-s.
+cbioportal_composition). A study without COHORT (e.g. a gdc-routed TCGA
+study) is one 'All samples' box (data.split_by_cohort false). Values are
+the study's own profile (log2(value+1); plan.is_tpm says whether that is
+TPM), not GeneFox's TOIL scale. The figure is the app's PNG export.
+Latency: 10-90 s.
 
 ## Usage
 
