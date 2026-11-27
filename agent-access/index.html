@@ -295,7 +295,7 @@
       <p class="error" id="review-error" role="alert"></p>
     </section>
 
-    <!-- Add a passkey (case A: vouched by an existing passkey; case B: email link, then 24 hours) -->
+    <!-- Add a passkey (case A: vouched by an existing passkey; case B: email link, then a wait) -->
     <section class="panel" id="step-enroll" aria-labelledby="enroll-title" hidden>
       <h2 id="enroll-title" tabindex="-1">Add a passkey</h2>
       <p id="enroll-why"></p>
@@ -349,7 +349,11 @@
         <dt>From</dt><dd id="confirm-from"></dd>
       </dl>
       <p class="warn" id="confirm-warn" hidden>Only confirm if you just asked to add a passkey on genefox.app. A passkey lets whoever holds it approve AI assistant access to your account. If you didn't ask for this, don't confirm: close this page, and nothing is added.</p>
+      <p id="confirm-used" hidden>This link was already used. If you didn't add this passkey, cancel it.</p>
+      <!-- The safe choice comes first and is the primary button: Cancel this passkey when the link
+           carries its cancel token (RNABrowser-67y.6 H1), else "I didn't ask for this". -->
       <div class="actions" id="confirm-actions" hidden>
+        <button type="button" class="btn" id="confirm-cancel" hidden>Cancel this passkey</button>
         <button type="button" class="btn" id="confirm-no">I didn't ask for this</button>
         <button type="button" class="btn btn-quiet" id="confirm-yes">Confirm</button>
       </div>
@@ -357,7 +361,7 @@
       <p class="error" id="confirm-error" role="alert"></p>
     </section>
 
-    <!-- Every passkey is still in its 24-hour wait -->
+    <!-- Every passkey is still in its wait (30 minutes for a first passkey, else 24 hours) -->
     <section class="panel" id="step-cooling" aria-labelledby="cooling-title" hidden>
       <h2 id="cooling-title" tabindex="-1"></h2>
       <p id="cooling-body"></p>
