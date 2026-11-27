@@ -6,8 +6,9 @@
 //   agentApprovalDecide {userCode, action: inspect|approve|decline}       agent-approvals.ts
 //   webPasskeyApprovalBegin {userCode} -> {challengeId, options}          web-passkeys.ts
 //   webPasskeyEnrollBegin {deviceLabel} -> case A {stepUp: "passkey", ticketId, challengeId,
-//     assertionOptions} | case B {stepUp: "emailLink", ticketId, emailHint}
-//   webPasskeyEmailConfirm {action: inspect|confirm, ticketId, oobCode}   (no session needed)
+//     assertionOptions} | case B {stepUp: "emailLink", ticketId, emailHint, cancelToken}
+//   webPasskeyEmailConfirm {action: inspect|confirm|reject, ticketId, oobCode}   (no session needed)
+//     | {action: cancel, ticketId, cancelToken} -> {status: "removed" | "cancelled"}
 //   webPasskeyEnrollConfirm {ticketId, assertion?} -> {status: "waiting"} | {challengeId, options}
 //   webPasskeyEnrollFinish {challengeId, credential} -> {passkey}
 //   webPasskeyList {} -> {passkeys, events}
@@ -39,7 +40,7 @@ import { firestoreReaders, readTitles, setText } from "./titles.js";
 import {
   COPY, reviewModel, toggle, datasetName, canApprove, chosenIds, syncNotice, hostName, reasonOf, describeAccessError,
   formatWhen, passkeyLabel, coolingOff, channelWords, bannerFor, readAddress, defaultDeviceLabel, reauthProvider,
-  PROVIDER_NAMES,
+  PROVIDER_NAMES, isFirstPasskeyWait, coolingText, cancelOutcome,
 } from "./access.js";
 
 // Clickjacking guard: GitHub Pages cannot send frame-ancestors, so refuse to work framed.
@@ -90,12 +91,14 @@ const api = {
 };
 const canUsePasskeys = passkeysAvailable(window);
 
-// The address bar keeps nothing it was given: the ?code= prefill and the email link's code are read
-// once, then stripped (design 3.1 step 1), so neither lingers in history.
-{
+// The address bar keeps nothing it was given: the ?code= prefill, the email link's code and its
+// ?cancel= token are read once, then stripped (design 3.1 step 1), so none lingers in history.
+// The token is never logged or written anywhere else.
+function stripAddress() {
   const q = address.keep.toString();
   history.replaceState(null, "", location.pathname + (q ? `?${q}` : "") + location.hash);
 }
+stripAddress();
 
 // ---- elements ----
 const $ = (id) => document.getElementById(id);
@@ -665,12 +668,13 @@ $("enroll-form").addEventListener("submit", async (event) => {
   }
 });
 
-/** Case B: Firebase emails the account's own address a link to this page's confirm view. */
+/** Case B: Firebase emails the account's own address a link to this page's confirm view, carrying
+ * the ticket's cancel token so the same link can cancel the passkey during its wait (H1). */
 async function sendEmail(begun) {
   const { claims } = await auth.currentUser.getIdTokenResult();
-  const url = useEmulator
-    ? `${location.origin}${location.pathname}?emulator=1&confirm=${encodeURIComponent(begun.ticketId)}`
-    : `${PAGE_URL}?confirm=${encodeURIComponent(begun.ticketId)}`;
+  const link = `confirm=${encodeURIComponent(begun.ticketId)}`
+    + (typeof begun.cancelToken === "string" ? `&cancel=${encodeURIComponent(begun.cancelToken)}` : "");
+  const url = useEmulator ? `${location.origin}${location.pathname}?emulator=1&${link}` : `${PAGE_URL}?${link}`;
   try {
     await sendSignInLinkToEmail(auth, String(claims.email ?? ""), { url, handleCodeInApp: true });
   } catch (err) {
@@ -679,8 +683,7 @@ async function sendEmail(begun) {
     return;
   }
   setText($("email-body"), `GeneFox sent a sign-in link to ${begun.emailHint}. Open it on any device and confirm there. `
-    + "The link works for 15 minutes. This passkey can approve 24 hours after it is added: that wait is your chance to notice "
-    + "if someone else added it.");
+    + "The link works for 15 minutes.");
   $("email-wait").hidden = false;
   $("email-create").hidden = true;
   $("email-error").textContent = "";
@@ -774,11 +777,11 @@ function enrolled(passkey, nowMs) {
   const returnTo = enrollment?.returnTo;
   enrollment = null;
   stopPolling();
-  refreshBanner();
   if (coolingOff(passkey, nowMs)) {
-    showCooling(passkey.approvableAfterMs, `Passkey “${passkeyLabel(passkey.deviceLabel)}” added.`);
+    showCooling(passkey.approvableAfterMs, `Passkey “${passkeyLabel(passkey.deviceLabel)}” added.`, passkey);
     return;
   }
+  refreshBanner();
   announce("Passkey added.");
   if (returnTo === "review" && review) {
     show("review");
@@ -791,12 +794,17 @@ function enrolled(passkey, nowMs) {
   openPasskeys().then(() => setText($("passkeys-ok"), "Passkey added."));
 }
 
-function showCooling(approvableAfterMs, lead = "") {
+/** The cooling-off view. Whether it is the account's first passkey (a 30-minute wait) comes from
+ * the list's passkeyAdded event (firstPasskeyWait), read before anything is shown. */
+async function showCooling(approvableAfterMs, lead = "", passkey = null) {
   stopPolling();
-  const when = Number.isFinite(approvableAfterMs) ? formatWhen(approvableAfterMs) : "24 hours after it was added";
+  const data = await refreshBanner();
+  const nowMs = Number(data?.serverTimeMs) || Date.now();
+  const listed = data?.passkeys ?? [];
+  const key = passkey ?? listed.find((p) => p.approvableAfterMs === approvableAfterMs) ?? listed.find((p) => coolingOff(p, nowMs));
+  const first = key ? isFirstPasskeyWait(key, data?.events ?? []) : false;
   setText($("cooling-title"), lead || "Your passkey can't approve yet");
-  setText($("cooling-body"), `A passkey added on the web by email link can approve from ${when}. Until then it can't approve, `
-    + "and it can't vouch for another passkey. The wait is your chance to notice if someone else added it: if you didn't, remove it now.");
+  setText($("cooling-body"), coolingText({ approvableAfterMs, nowMs, first }));
   show("cooling");
   $("cooling-title").focus();
 }
@@ -817,7 +825,23 @@ async function openConfirm() {
   setText(document.querySelector(".doc-head h1"), "Add a passkey");
   setText(document.querySelector(".doc-head p:not(.eyebrow)"), "You opened a GeneFox sign-in link. Check what it would add before you confirm.");
   const link = address.confirm;
+  // With its cancel token the link offers Cancel this passkey in place of "I didn't ask for this".
+  $("confirm-cancel").hidden = !address.cancel;
+  $("confirm-no").hidden = Boolean(address.cancel);
+  if (address.cancel) {
+    setText($("confirm-warn"), "Only confirm if you just asked to add a passkey on genefox.app. A passkey lets whoever holds it "
+      + "approve AI assistant access to your account. If you didn't ask for this, choose Cancel this passkey.");
+  }
+  /** The link can't confirm (spent or incomplete), but its Cancel may still work. */
+  const cancelOnly = (used) => {
+    setText($("confirm-title"), "Cancel the passkey from this email?");
+    $("confirm-used").hidden = !used;
+    $("confirm-yes").hidden = true;
+    $("confirm-actions").hidden = false;
+    $("confirm-cancel").focus();
+  };
   if (link === "broken") {
+    if (address.cancel) { cancelOnly(false); return; }
     setText($("confirm-title"), "This email link is incomplete");
     setText($("confirm-error"), "Open the link from the email again, or start again on the page where you asked for it.");
     return;
@@ -833,10 +857,49 @@ async function openConfirm() {
     $("confirm-actions").hidden = false;
     $("confirm-title").focus();
   } catch (err) {
+    if (address.cancel) {
+      const used = reasonOf(err) === "email-link-unavailable";
+      if (!used) setText($("confirm-error"), describeAccessError(err));
+      cancelOnly(used);
+      return;
+    }
     setText($("confirm-title"), "This email link can't be used");
     setText($("confirm-error"), describeAccessError(err));
   }
 }
+
+// The email's Cancel (H1): removes the passkey this link's ticket added while it still waits, or
+// stops the ticket if no passkey was made yet. Single use; the token never leaves this call.
+$("confirm-cancel").addEventListener("click", async () => {
+  if (busy || !address.cancel) return;
+  const cancel = $("confirm-cancel"), yes = $("confirm-yes"), no = $("confirm-no");
+  const { ticketId, cancelToken } = address.cancel;
+  setText($("confirm-error"), "");
+  setBusy(true, cancel, yes, no);
+  try {
+    const { data } = await api.emailConfirm({ action: "cancel", ticketId, cancelToken });
+    const outcome = cancelOutcome(data);
+    if (!outcome) throw unexpected();
+    address.cancel = null;
+    for (const id of ["confirm-actions", "confirm-warn", "confirm-facts", "confirm-used"]) $(id).hidden = true;
+    setText($("confirm-title"), "Cancelled");
+    setText($("confirm-ok"), `${outcome} If you didn't ask for it, change your account's password or sign-in.`);
+    announce(outcome);
+    $("confirm-title").focus();
+  } catch (err) {
+    // A spent, expired or wrong token won't work on a retry: say so and drop the button.
+    const spent = reasonOf(err) === "cancel-unavailable" || String(err?.code ?? "").endsWith("invalid-argument");
+    if (spent) {
+      address.cancel = null;
+      $("confirm-actions").hidden = true;
+      $("confirm-warn").hidden = true;
+    }
+    setText($("confirm-error"), describeAccessError(spent ? { details: { reason: "cancel-unavailable" } } : err));
+  } finally {
+    stripAddress();
+    setBusy(false, cancel, yes, no);
+  }
+});
 
 $("confirm-yes").addEventListener("click", async () => {
   if (busy || !address.confirm || address.confirm === "broken") return;

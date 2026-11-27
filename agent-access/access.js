@@ -193,6 +193,8 @@ export function describeAccessError(err) {
     case "passkey-unavailable": return "That passkey is no longer on your account.";
     case "email-link-unavailable":
       return "That email link can't be used: it was already used, it expired, or it belongs to another account. Start again on the page where you asked for it.";
+    case "cancel-unavailable":
+      return "This Cancel link no longer works: it was used already, or the passkey's wait is over. To remove the passkey, sign in here and open Manage passkeys.";
     case "origin": return "Open https://genefox.app/agent-access/ directly to do this.";
     default: break;
   }
@@ -242,6 +244,41 @@ export function channelWords(channel) {
   return channel === "web" ? "added on the web" : "added in the GeneFox app";
 }
 
+/** The server's wait for an account's first passkey ever (web-passkeys.ts FIRST_PASSKEY_WAIT_MS). */
+export const FIRST_PASSKEY_WAIT_MS = 30 * 60 * 1000;
+
+/**
+ * Whether a newly added passkey has the short first-passkey wait: its passkeyAdded event says so
+ * (firstPasskeyWait); without the event, a wait no longer than 30 minutes means the same.
+ */
+export function isFirstPasskeyWait(passkey, events = []) {
+  const event = events.find((e) => e?.type === "passkeyAdded" && e.credentialId === passkey?.credentialId);
+  if (event) return event.firstPasskeyWait === true;
+  const wait = Number(passkey?.approvableAfterMs) - Number(passkey?.createdAtMs);
+  return Number.isFinite(wait) && wait > 0 && wait <= FIRST_PASSKEY_WAIT_MS;
+}
+
+/**
+ * The cooling-off view's sentence: "in 30 minutes" for a first passkey, "from {local time}"
+ * otherwise, and where to cancel it. approvableAfterMs and nowMs are server time.
+ */
+export function coolingText({ approvableAfterMs, nowMs, first, locale, timeZone }) {
+  let when;
+  if (!Number.isFinite(approvableAfterMs)) when = first ? "in 30 minutes" : "24 hours after it was added";
+  else if (first) {
+    const minutes = Math.max(1, Math.ceil((approvableAfterMs - nowMs) / 60000));
+    when = `in ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+  } else when = `from ${formatWhen(approvableAfterMs, locale, timeZone)}`;
+  return `Usable for approvals ${when}. If you didn't add it, open the link in the GeneFox email and choose Cancel this passkey.`;
+}
+
+/** What the email link's Cancel did ({status: "removed" | "cancelled"}), or null for anything else. */
+export function cancelOutcome(data) {
+  if (data?.status === "removed") return "Passkey removed. It can't approve anything.";
+  if (data?.status === "cancelled") return "No passkey was added, and this link no longer works.";
+  return null;
+}
+
 const BANNER_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
@@ -269,28 +306,32 @@ export function bannerFor({ passkeys = [], events = [], nowMs, locale, timeZone 
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OOB_CODE = /^[A-Za-z0-9_-]{10,512}$/;
-/** What Firebase appends to an email link's continue URL, plus our own ?confirm=. */
-export const EMAIL_LINK_PARAMS = ["confirm", "oobCode", "mode", "apiKey", "lang", "continueUrl", "tenantId"];
+/** webPasskeyEnrollBegin's cancelToken: 32 bytes, base64url (web-passkeys.ts CANCEL_TOKEN). */
+const CANCEL_TOKEN = /^[A-Za-z0-9_-]{43}$/;
+/** What Firebase appends to an email link's continue URL, plus our own ?confirm= and ?cancel=. */
+export const EMAIL_LINK_PARAMS = ["confirm", "cancel", "oobCode", "mode", "apiKey", "lang", "continueUrl", "tenantId"];
 
 /**
  * The address bar's parameters, read once: a ?code= prefill, and the email-link confirm view.
- * Returns {code, confirm: {ticketId, oobCode} | "broken" | null, keep: URLSearchParams}, where
- * keep is what may stay in the address bar. An email-link parameter outside a confirm link is
- * ignored and stripped (design 3.1 step 1).
+ * Returns {code, confirm: {ticketId, oobCode} | "broken" | null, cancel: {ticketId, cancelToken} | null,
+ * keep: URLSearchParams}, where keep is what may stay in the address bar. cancel is the email's
+ * Cancel (RNABrowser-67y.6 H1); it works without the one-time code, which is spent once the link is
+ * confirmed. An email-link parameter outside a confirm link is ignored and stripped (design 3.1 step 1).
  */
 export function readAddress(search) {
   const params = new URLSearchParams(search);
   const code = params.get("code") || "";
-  let confirm = null;
+  let confirm = null, cancel = null;
   if (params.has("confirm")) {
-    const ticketId = params.get("confirm") || "", oobCode = params.get("oobCode") || "";
+    const ticketId = params.get("confirm") || "", oobCode = params.get("oobCode") || "", cancelToken = params.get("cancel") || "";
     confirm = UUID.test(ticketId) && OOB_CODE.test(oobCode) && params.get("mode") === "signIn"
       ? { ticketId: ticketId.toLowerCase(), oobCode } : "broken";
+    if (UUID.test(ticketId) && CANCEL_TOKEN.test(cancelToken)) cancel = { ticketId: ticketId.toLowerCase(), cancelToken };
   }
   const keep = new URLSearchParams(params);
   keep.delete("code");
   for (const key of EMAIL_LINK_PARAMS) keep.delete(key);
-  return { code, confirm, keep };
+  return { code, confirm, cancel, keep };
 }
 
 /** "Chrome on Windows": a default passkey name the person can change. */

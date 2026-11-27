@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   COPY, MAX_CHOSEN, capabilityName, listWords, reviewModel, toggle, datasetName, canApprove, chosenIds, hostName, syncNotice,
   reasonOf, describeAccessError, formatWhen, coolingOff, bannerFor, readAddress, defaultDeviceLabel, reauthProvider,
+  isFirstPasskeyWait, coolingText, cancelOutcome, FIRST_PASSKEY_WAIT_MS,
 } from "../access.js";
 
 const NOW = 1_800_000_000_000;
@@ -216,4 +217,53 @@ test("the approved sync and projects wording matches the apps' (AgentApprovalCop
     + "and create or edit projects of their own, but never change yours.");
   assert.ok(!COPY.syncChoice.includes("read-only"));
   assert.equal(COPY.projectsChoice, "Let AI assistants read your projects and create projects of their own");
+});
+
+const TOKEN = "Abc_DEF-ghi0123456789jklMNOpqrSTUvwxYZ01234"; // 43 base64url characters
+
+test("the email's Cancel: ?cancel= rides with ?confirm=, is stripped, and works when the one-time code is spent", () => {
+  assert.equal(TOKEN.length, 43);
+  const ticket = "0b8a3c7e-5d2f-4e61-8a0c-3f5e7d9b1a22";
+  const full = readAddress(`?confirm=${ticket}&cancel=${TOKEN}&apiKey=AIza&oobCode=abcDEF_123-xyz&mode=signIn&lang=en&emulator=1`);
+  assert.deepEqual(full.confirm, { ticketId: ticket, oobCode: "abcDEF_123-xyz" });
+  assert.deepEqual(full.cancel, { ticketId: ticket, cancelToken: TOKEN });
+  assert.equal(full.keep.toString(), "emulator=1", "the token and the code never stay in the address bar");
+  // No usable code: the link can't confirm, but its Cancel still can.
+  const noCode = readAddress(`?confirm=${ticket}&cancel=${TOKEN}`);
+  assert.equal(noCode.confirm, "broken");
+  assert.deepEqual(noCode.cancel, { ticketId: ticket, cancelToken: TOKEN });
+  for (const bad of [`${TOKEN}x`, TOKEN.slice(1), `${TOKEN.slice(1)}=`, ""]) {
+    assert.equal(readAddress(`?confirm=${ticket}&cancel=${encodeURIComponent(bad)}`).cancel, null, bad);
+  }
+  assert.equal(readAddress(`?confirm=nope&cancel=${TOKEN}`).cancel, null, "needs the ticket");
+  const stray = readAddress(`?cancel=${TOKEN}`);
+  assert.deepEqual([stray.cancel, stray.confirm, stray.keep.toString()], [null, null, ""], "no ticket: ignored, and stripped");
+});
+
+test("Cancel's outcome: removed or stopped in plain words; a spent or expired token says so clearly", () => {
+  assert.equal(cancelOutcome({ status: "removed" }), "Passkey removed. It can't approve anything.");
+  assert.equal(cancelOutcome({ status: "cancelled" }), "No passkey was added, and this link no longer works.");
+  for (const other of [null, {}, { status: "confirmed" }, { status: "rejected" }]) assert.equal(cancelOutcome(other), null);
+  const spent = describeAccessError(httpsError("permission-denied", "That cancel link is not valid any more.", { reason: "cancel-unavailable" }));
+  assert.match(spent, /Cancel link no longer works: it was used already, or the passkey's wait is over/);
+  assert.match(spent, /Manage passkeys/);
+});
+
+test("the cooling-off wording: a first passkey 'in 30 minutes', any other 'from {local time}'; both name the email's Cancel", () => {
+  const first = { credentialId: "f", createdAtMs: NOW, approvableAfterMs: NOW + FIRST_PASSKEY_WAIT_MS };
+  const later = { credentialId: "l", createdAtMs: NOW, approvableAfterMs: NOW + DAY };
+  // The passkeyAdded event decides; without one, the wait's length does.
+  assert.equal(isFirstPasskeyWait(first, [{ type: "passkeyAdded", credentialId: "f", firstPasskeyWait: true }]), true);
+  assert.equal(isFirstPasskeyWait(first, [{ type: "passkeyAdded", credentialId: "f" }]), false, "the event says not first");
+  assert.equal(isFirstPasskeyWait(later, [{ type: "passkeyAdded", credentialId: "other", firstPasskeyWait: true }]), false);
+  assert.equal(isFirstPasskeyWait(first, []), true);
+  assert.equal(isFirstPasskeyWait(later, []), false);
+  assert.equal(isFirstPasskeyWait({}, []), false);
+
+  const short = coolingText({ approvableAfterMs: first.approvableAfterMs, nowMs: NOW, first: true });
+  assert.equal(short, "Usable for approvals in 30 minutes. If you didn't add it, open the link in the GeneFox email and choose Cancel this passkey.");
+  assert.match(coolingText({ approvableAfterMs: NOW + 60_000, nowMs: NOW, first: true }), /in 1 minute\./);
+  const long = coolingText({ approvableAfterMs: Date.UTC(2027, 0, 15, 14, 5), nowMs: NOW, first: false, locale: "en-GB", timeZone: "UTC" });
+  assert.equal(long, "Usable for approvals from 15 Jan 2027, 14:05. If you didn't add it, open the link in the GeneFox email and choose Cancel this passkey.");
+  assert.doesNotMatch(long, /30 minutes/);
 });
