@@ -60,11 +60,10 @@
 </div>
 <p>R access to GeneFox’s shared scientific runtime, with data frames, tidyverse-compatible tables and SummarizedExperiment adapters. The wrapper is MIT licensed; the GeneFox engine and native runtime remain proprietary and are obtained separately.</p>
 <p>This is version 1.1.2 of the package. It requires GeneFox CLI 1.1.2 or newer, which includes the GeneFox runtime (ABI 1, SDK contract 1). Get the CLI from the <a href="https://genefox.app/download/" class="external-link">GeneFox downloads page</a> and follow the <a href="https://genefox.app/docs/install/" class="external-link">CLI installation guide</a>.</p>
-<p>Install the release’s source package from GitHub:</p>
+<p>Install the release from GitHub:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_url</span><span class="op">(</span></span>
-<span>  <span class="st">"https://github.com/vindhyadatascience/genefox-r/releases/download/v1.1.2/genefox_1.1.2.tar.gz"</span><span class="op">)</span></span></code></pre></div>
-<p><code>pak::pak("url::https://github.com/vindhyadatascience/genefox-r/releases/download/v1.1.2/genefox_1.1.2.tar.gz")</code> works too. Without remotes or pak, install <code>jsonlite</code> and <code>digest</code> first, then <code>install.packages("&lt;that URL&gt;", repos = NULL, type = "source")</code>.</p>
+<code class="sourceCode R"><span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"vindhyadatascience/genefox-r@v1.1.2"</span><span class="op">)</span></span></code></pre></div>
+<p><code>pak::pak("vindhyadatascience/genefox-r@v1.1.2")</code> works too. Without remotes or pak, install <code>jsonlite</code> and <code>digest</code> first, then install the release’s source package: <code>install.packages("https://github.com/vindhyadatascience/genefox-r/releases/download/v1.1.2/genefox_1.1.2.tar.gz", repos = NULL, type = "source")</code>.</p>
 <p>Or build a local checkout with <code>R CMD build .</code> and install its source tarball with <code>R CMD INSTALL</code>. A C compiler and the dependencies in DESCRIPTION are needed; building the wrapper does not compile or download the GeneFox engine.</p>
 <p>After verifying a matching native runtime bundle’s publisher signature:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">

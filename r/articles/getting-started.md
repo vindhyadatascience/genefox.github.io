@@ -7,7 +7,7 @@ proprietary GeneFox runtime.
 Then install the package from its GitHub release:
 
 ``` r
-remotes::install_url("https://github.com/vindhyadatascience/genefox-r/releases/download/v1.1.2/genefox_1.1.2.tar.gz")
+remotes::install_github("vindhyadatascience/genefox-r@v1.1.2")
 ```
 
 ``` r
