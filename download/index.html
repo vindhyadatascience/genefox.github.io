@@ -102,7 +102,7 @@
 
     <section id="cli" aria-labelledby="cli-h">
       <h2 id="cli-h">Command-line tool</h2>
-      <p>GeneFox analyses and the MCP server for AI assistants, from a terminal.</p>
+      <p>GeneFox analyses from a terminal, and the MCP server behind <a href="#agents">the AI assistant plugin</a>.</p>
       <div data-body hidden>
         <h3>macOS and Linux</h3>
         <div class="cmd"><code>curl -fsSL https://genefox.app/cli/install.sh | bash</code><button type="button" class="copy" data-copy-install="curl -fsSL https://genefox.app/cli/install.sh | bash">Copy</button></div>
@@ -118,6 +118,17 @@
         </details>
       </div>
       <p class="soon" data-soon>Coming soon.</p>
+    </section>
+
+    <section id="agents" aria-labelledby="agents-h">
+      <h2 id="agents-h">Use GeneFox from your AI assistant</h2>
+      <p>Ask in plain language and get real GeneFox analyses back: figures, statistics and reports. The GeneFox plugin adds its tools and skills to your assistant. Install the command-line tool first.</p>
+      <h3>Claude Code</h3>
+      <div class="cmd"><code>claude plugin marketplace add https://github.com/vindhyadatascience/genefox-plugins &amp;&amp; claude plugin install genefox@genefox</code><button type="button" class="copy">Copy</button></div>
+      <h3>Codex: the app, CLI and IDE extension</h3>
+      <p class="note">Run once in a terminal; every Codex surface shares the setup.</p>
+      <div class="cmd"><code>codex plugin marketplace add https://github.com/vindhyadatascience/genefox-plugins &amp;&amp; codex plugin add genefox@genefox</code><button type="button" class="copy">Copy</button></div>
+      <p class="note">Claude Desktop, OpenCode and other MCP clients: see the <a href="/docs/plugins/">plugin guide</a> and the <a href="/docs/mcp/">MCP server guide</a>.</p>
     </section>
 
     <section id="packages" aria-labelledby="pkg-h">
