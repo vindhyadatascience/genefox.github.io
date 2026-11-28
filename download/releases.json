@@ -5,13 +5,127 @@
       "status": "soon"
     },
     "cli": {
-      "status": "soon"
+      "status": "available",
+      "version": "1.1.2",
+      "artifacts": [
+        {
+          "id": "darwin-universal",
+          "label": "macOS (Universal)",
+          "filename": "genefox-cli-1.1.2-macos-universal.zip",
+          "url": "https://storage.googleapis.com/vds-genefox-releases/genefox-cli/1.1.2/genefox-cli-1.1.2-macos-universal.zip",
+          "sizeBytes": 71520924,
+          "sha256": "86c57f473aae13ba493018b40ce9b98c45b45e69e4e19ed02d1df5cb02cb814f",
+          "virustotal": "https://www.virustotal.com/gui/file/86c57f473aae13ba493018b40ce9b98c45b45e69e4e19ed02d1df5cb02cb814f",
+          "signing": "Developer ID signed and notarized",
+          "minOS": "macOS 14 or later"
+        },
+        {
+          "id": "windows-x64",
+          "label": "Windows (x86-64)",
+          "filename": "genefox-cli-1.1.2-windows-x64.zip",
+          "url": "https://storage.googleapis.com/vds-genefox-releases/genefox-cli/1.1.2/genefox-cli-1.1.2-windows-x64.zip",
+          "sizeBytes": 40845596,
+          "sha256": "5faa88296d48e55f78f72633a43881096f601d17682fd8d9b9289620b81d81f2",
+          "virustotal": "https://www.virustotal.com/gui/file/5faa88296d48e55f78f72633a43881096f601d17682fd8d9b9289620b81d81f2",
+          "signing": "Authenticode signed",
+          "minOS": "Windows 10 or 11 (x64)",
+          "contents": [
+            {
+              "name": "genefox.exe",
+              "sha256": "834637ac11605ed24953dcbcd69c6304a4d89d4e08e0c85d309ededa867afd0d",
+              "virustotal": "https://www.virustotal.com/gui/file/834637ac11605ed24953dcbcd69c6304a4d89d4e08e0c85d309ededa867afd0d"
+            }
+          ]
+        },
+        {
+          "id": "windows-arm64",
+          "label": "Windows (ARM64)",
+          "filename": "genefox-cli-1.1.2-windows-arm64.zip",
+          "url": "https://storage.googleapis.com/vds-genefox-releases/genefox-cli/1.1.2/genefox-cli-1.1.2-windows-arm64.zip",
+          "sizeBytes": 40048770,
+          "sha256": "63a88ab0c4d19e6db9a69dfc9a00875968ecd05340fb71632420ee6d35d99f2a",
+          "virustotal": "https://www.virustotal.com/gui/file/63a88ab0c4d19e6db9a69dfc9a00875968ecd05340fb71632420ee6d35d99f2a",
+          "signing": "Authenticode signed",
+          "minOS": "Windows 11 (ARM64)",
+          "contents": [
+            {
+              "name": "genefox.exe",
+              "sha256": "8250a9b1583cfab5455cea843800af33722a1c593ce0e9904952bee3e51a8644",
+              "virustotal": "https://www.virustotal.com/gui/file/8250a9b1583cfab5455cea843800af33722a1c593ce0e9904952bee3e51a8644"
+            }
+          ]
+        },
+        {
+          "id": "linux-amd64",
+          "label": "Linux (x86-64)",
+          "filename": "genefox-cli-1.1.2-linux-x86_64.tar.gz",
+          "url": "https://storage.googleapis.com/vds-genefox-releases/genefox-cli/1.1.2/genefox-cli-1.1.2-linux-x86_64.tar.gz",
+          "sizeBytes": 44988886,
+          "sha256": "7fae681578ee3b030965f546f83f4c77d5602b90488bc3e17e22c097fbb9657e",
+          "virustotal": "https://www.virustotal.com/gui/file/7fae681578ee3b030965f546f83f4c77d5602b90488bc3e17e22c097fbb9657e",
+          "signing": "Checksums signed with minisign",
+          "minOS": "Linux (glibc 2.38 or later, libcurl)"
+        },
+        {
+          "id": "linux-arm64",
+          "label": "Linux (ARM64)",
+          "filename": "genefox-cli-1.1.2-linux-arm64.tar.gz",
+          "url": "https://storage.googleapis.com/vds-genefox-releases/genefox-cli/1.1.2/genefox-cli-1.1.2-linux-arm64.tar.gz",
+          "sizeBytes": 43474285,
+          "sha256": "d83bfb17c2e97e9c35ca15b5f9ad4fa6a99dcbf50332e617609ce51372279323",
+          "virustotal": "https://www.virustotal.com/gui/file/d83bfb17c2e97e9c35ca15b5f9ad4fa6a99dcbf50332e617609ce51372279323",
+          "signing": "Checksums signed with minisign",
+          "minOS": "Linux (glibc 2.38 or later, libcurl)"
+        }
+      ],
+      "checksums": "https://storage.googleapis.com/vds-genefox-releases/genefox-cli/1.1.2/SHA256SUMS",
+      "signature": "https://storage.googleapis.com/vds-genefox-releases/genefox-cli/1.1.2/SHA256SUMS.minisig",
+      "commit": "051bc238941269951059f9c291921a546b83a214"
     },
     "r": {
-      "status": "soon"
+      "status": "available",
+      "version": "1.1.2",
+      "artifacts": [
+        {
+          "id": "r-source",
+          "label": "R source package",
+          "filename": "genefox_1.1.2.tar.gz",
+          "url": "https://github.com/vindhyadatascience/genefox-r/releases/download/v1.1.2/genefox_1.1.2.tar.gz",
+          "sizeBytes": 582012,
+          "sha256": "ef05a771dce80838bca7160e0fe7dba381da764ba1c53a8b50efa71ee6922c39",
+          "virustotal": "https://www.virustotal.com/gui/file/ef05a771dce80838bca7160e0fe7dba381da764ba1c53a8b50efa71ee6922c39",
+          "signing": "Built from the GitHub release tag",
+          "minOS": "R 4.1.0 or later"
+        }
+      ]
     },
     "python": {
-      "status": "soon"
+      "status": "available",
+      "version": "1.1.2",
+      "artifacts": [
+        {
+          "id": "python-wheel",
+          "label": "Wheel (py3-none-any)",
+          "filename": "genefox-1.1.2-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/py3/g/genefox/genefox-1.1.2-py3-none-any.whl",
+          "sizeBytes": 178403,
+          "sha256": "82e9f5e564c83c96af955f67848efa5d17fffa3bd790af19d0b12d570a00d13b",
+          "virustotal": "https://www.virustotal.com/gui/file/82e9f5e564c83c96af955f67848efa5d17fffa3bd790af19d0b12d570a00d13b",
+          "signing": "Published to PyPI by Trusted Publishing",
+          "minOS": "Python 3.10 or later"
+        },
+        {
+          "id": "python-sdist",
+          "label": "Source distribution",
+          "filename": "genefox-1.1.2.tar.gz",
+          "url": "https://files.pythonhosted.org/packages/source/g/genefox/genefox-1.1.2.tar.gz",
+          "sizeBytes": 126847,
+          "sha256": "a5be2524a8665d546673216d968cadd91afd846fadf0773f8129238032e409f4",
+          "virustotal": "https://www.virustotal.com/gui/file/a5be2524a8665d546673216d968cadd91afd846fadf0773f8129238032e409f4",
+          "signing": "Published to PyPI by Trusted Publishing",
+          "minOS": "Python 3.10 or later"
+        }
+      ]
     }
   }
 }

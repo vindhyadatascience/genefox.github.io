@@ -497,12 +497,18 @@ function Install-GeneFoxCli($release, [string]$work) {
     # A running per-user helper from this prefix holds genefox.exe and bin\'s runtime DLLs: stopped here, as late
     # as possible (everything is verified), and started again when the install ends either way.
     Suspend-UserHelper
-    foreach ($name in ($owned | Sort-Object -Unique)) {
-        $target = Join-Path $bin $name
-        if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
-    }
+    # Set aside, never deleted in place: a genefox still running from this
+    # prefix (an MCP server a Claude client started) holds genefox.exe and its DLLs, which Windows
+    # lets be renamed but not deleted or overwritten. Each is moved into <prefix>\.genefox-replaced
+    # (the same volume), so the running server keeps its files and the new ones take the names.
+    # All or nothing: if anything cannot be moved (a file open without delete sharing), what was
+    # moved goes back and the install stops with the old install whole. The next install clears
+    # what is no longer in use.
+    $aside = Join-Path $Prefix '.genefox-replaced'
+    Clear-SetAside $aside
     $shareGenefox = Join-Path $share 'genefox'
-    if (Test-Path -LiteralPath $shareGenefox) { Remove-Item -LiteralPath $shareGenefox -Recurse -Force }
+    $targets = @(($owned | Sort-Object -Unique) | ForEach-Object { Join-Path $bin $_ }) + @($shareGenefox)
+    Move-Aside @($targets | Where-Object { Test-Path -LiteralPath $_ }) $aside
     # A `genefox update` whose undo failed leaves this marker; this full install clears it.
     $updateMarker = Join-Path $Prefix '.genefox-update-inconsistent'
     if (Test-Path -LiteralPath $updateMarker) { Remove-Item -LiteralPath $updateMarker -Force }
@@ -525,6 +531,36 @@ function Install-GeneFoxCli($release, [string]$work) {
     } else {
         [Environment]::SetEnvironmentVariable('Path', (($entries + $bin) -join ';'), 'User')
         Say "added $bin to your user PATH; open a new terminal to run genefox by name"
+    }
+}
+
+# What earlier installs set aside, deleted where nothing holds it any more.
+function Clear-SetAside([string]$aside) {
+    if (-not (Test-Path -LiteralPath $aside)) { return }
+    Get-ChildItem -LiteralPath $aside -Force | ForEach-Object {
+        try { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop } catch { }
+    }
+}
+
+# Moves each path into $aside under a fresh name, or none of them: on the first that cannot be
+# moved, the ones already moved go back and the install stops.
+function Move-Aside([string[]]$paths, [string]$aside) {
+    if ($paths.Count -eq 0) { return }
+    New-Item -ItemType Directory -Force -Path $aside | Out-Null
+    $moved = @()
+    foreach ($path in $paths) {
+        $destination = Join-Path $aside ([guid]::NewGuid().ToString('N') + '-' + (Split-Path -Leaf $path))
+        try {
+            Move-Item -LiteralPath $path -Destination $destination -ErrorAction Stop
+            $moved += , @($path, $destination)
+        } catch {
+            [array]::Reverse($moved)
+            foreach ($pair in $moved) { Move-Item -LiteralPath $pair[1] -Destination $pair[0] -ErrorAction SilentlyContinue }
+            Fail "$path is in use and cannot be replaced; close the program using it and run the installer again. Nothing was changed."
+        }
+    }
+    foreach ($pair in $moved) {
+        try { Remove-Item -LiteralPath $pair[1] -Recurse -Force -ErrorAction Stop } catch { }
     }
 }
 
@@ -594,6 +630,24 @@ function Update-HelperRunEntry {
 
 function Remove-HelperRunEntry {
     if ($null -ne (Get-HelperRunEntry)) { Remove-ItemProperty -LiteralPath (Get-HelperRunKey) -Name $HELPER_RUN_VALUE }
+}
+
+# The helper's stable copies and its supplier ledger: since the Claude extension
+# can supply the per-user helper too, each install that bundles it registers its own genefox, and the
+# Run value then runs a copy from here. Tests use a folder under their root.
+function Get-HelperBundlesRoot {
+    if ($HelperUserTestRoot) { return Join-Path $HelperUserTestRoot 'HelperBundles' }
+    return Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'GeneFox\HelperBundles'
+}
+
+function Test-HelperSuppliers { return Test-Path -LiteralPath (Join-Path (Get-HelperBundlesRoot) 'suppliers.json') -PathType Leaf }
+
+# Whether the Run value runs a copy from the store (installs supply the helper) rather than this prefix.
+function Test-HelperRunEntryInStore {
+    $entry = Get-HelperRunEntry
+    if ($null -eq $entry) { return $false }
+    $root = (Get-HelperBundlesRoot).TrimEnd('\') + '\'
+    return $entry.TrimStart('"').StartsWith($root, [StringComparison]::OrdinalIgnoreCase)
 }
 
 # Elevated (review M2): an elevated token's default owner is Administrators, so a per-user helper
@@ -705,9 +759,18 @@ function Install-HelperUser($configuration) {
         $arguments += @('--project', $configuration.Project, '--api-key', $configuration.ApiKey)
     }
     if ((Invoke-UserHelper $arguments) -ne 0) { Fail 'genefox helper setup did not finish' }
-    Set-HelperRunEntry
     $script:ResumeUserHelper = $false
-    if ((Invoke-UserHelper @('start')) -ne 0) { Fail 'genefox helper start did not start the helper' }
+    if (Test-HelperSuppliers) {
+        # Installs supply the helper: this prefix registers its genefox as one of
+        # them (cli:direct, the name -UninstallHelper removes), and never takes over the Run value.
+        $bin = Split-Path -Parent (Get-GenefoxExe)
+        if ((Invoke-UserHelper @('install', '--user', '--supplier', 'cli:direct', '--from', $bin)) -ne 0) {
+            Fail 'genefox helper install --user did not register this prefix with the helper'
+        }
+    } else {
+        Set-HelperRunEntry
+        if ((Invoke-UserHelper @('start')) -ne 0) { Fail 'genefox helper start did not start the helper' }
+    }
     Say 'the GeneFox account helper is set up for this account (no administrator approval); it starts when you sign in'
     if (-not ($configuration.Project -and $configuration.ApiKey)) {
         Say 'it has no account configuration, so it cannot link yet; re-run with -HelperProject and -HelperApiKey'
@@ -722,6 +785,18 @@ function Install-HelperUser($configuration) {
 # earlier program).
 function Uninstall-HelperUser {
     Assert-NotElevated
+    if (Test-HelperSuppliers) {
+        # Installs supply the helper: this prefix removes only its own registration
+        # (adopted as cli:direct); the last one out signs it out and removes its credential and Run value.
+        $removed = Invoke-UserHelper @('uninstall', '--user', '--supplier', 'cli:direct')
+        if ($removed -eq 3) {
+            Say 'this prefix does not supply the per-user helper, which other installs (such as the Claude extension) do; it is left as it is'
+            return
+        }
+        if ($removed -ne 0) { Fail 'genefox helper uninstall --user did not finish; nothing else was removed' }
+        Say 'this prefix no longer supplies the per-user GeneFox account helper'
+        return
+    }
     $legacy = Get-LegacyHelperExe
     $legacyExe = if (Test-Path -LiteralPath $legacy -PathType Leaf) { $legacy } else { '' }
     $setUp = $legacyExe -or ($null -ne (Get-HelperRunEntry))
@@ -739,7 +814,8 @@ function Uninstall-HelperUser {
         if ((Invoke-UserHelper @('remove-data') $legacyExe) -ne 0) { Fail "genefox helper remove-data did not remove the helper's folder" }
     }
     if ($legacyExe) { Remove-Item -LiteralPath $legacyExe -Force }
-    Remove-HelperRunEntry
+    # A Run value that runs a copy from the store belongs to the installs that supply the helper.
+    if (-not (Test-HelperRunEntryInStore)) { Remove-HelperRunEntry }
     Say 'the per-user GeneFox account helper and its credential are removed'
 }
 
@@ -845,3 +921,335 @@ try {
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
+
+# SIG # Begin signature block
+# MII9igYJKoZIhvcNAQcCoII9ezCCPXcCAQExDzANBglghkgBZQMEAgEFADB5Bgor
+# BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCAN4wcMHgj3T5Za
+# rJ6K9Nd1pd8IF6OSg25iokr8KF4fOaCCIkwwggXMMIIDtKADAgECAhBUmNLR1FsZ
+# lUgTecgRwIeZMA0GCSqGSIb3DQEBDAUAMHcxCzAJBgNVBAYTAlVTMR4wHAYDVQQK
+# ExVNaWNyb3NvZnQgQ29ycG9yYXRpb24xSDBGBgNVBAMTP01pY3Jvc29mdCBJZGVu
+# dGl0eSBWZXJpZmljYXRpb24gUm9vdCBDZXJ0aWZpY2F0ZSBBdXRob3JpdHkgMjAy
+# MDAeFw0yMDA0MTYxODM2MTZaFw00NTA0MTYxODQ0NDBaMHcxCzAJBgNVBAYTAlVT
+# MR4wHAYDVQQKExVNaWNyb3NvZnQgQ29ycG9yYXRpb24xSDBGBgNVBAMTP01pY3Jv
+# c29mdCBJZGVudGl0eSBWZXJpZmljYXRpb24gUm9vdCBDZXJ0aWZpY2F0ZSBBdXRo
+# b3JpdHkgMjAyMDCCAiIwDQYJKoZIhvcNAQEBBQADggIPADCCAgoCggIBALORKgeD
+# Bmf9np3gx8C3pOZCBH8Ppttf+9Va10Wg+3cL8IDzpm1aTXlT2KCGhFdFIMeiVPvH
+# or+Kx24186IVxC9O40qFlkkN/76Z2BT2vCcH7kKbK/ULkgbk/WkTZaiRcvKYhOuD
+# PQ7k13ESSCHLDe32R0m3m/nJxxe2hE//uKya13NnSYXjhr03QNAlhtTetcJtYmrV
+# qXi8LW9J+eVsFBT9FMfTZRY33stuvF4pjf1imxUs1gXmuYkyM6Nix9fWUmcIxC70
+# ViueC4fM7Ke0pqrrBc0ZV6U6CwQnHJFnni1iLS8evtrAIMsEGcoz+4m+mOJyoHI1
+# vnnhnINv5G0Xb5DzPQCGdTiO0OBJmrvb0/gwytVXiGhNctO/bX9x2P29Da6SZEi3
+# W295JrXNm5UhhNHvDzI9e1eM80UHTHzgXhgONXaLbZ7LNnSrBfjgc10yVpRnlyUK
+# xjU9lJfnwUSLgP3B+PR0GeUw9gb7IVc+BhyLaxWGJ0l7gpPKWeh1R+g/OPTHU3mg
+# trTiXFHvvV84wRPmeAyVWi7FQFkozA8kwOy6CXcjmTimthzax7ogttc32H83rwjj
+# O3HbbnMbfZlysOSGM1l0tRYAe1BtxoYT2v3EOYI9JACaYNq6lMAFUSw0rFCZE4e7
+# swWAsk0wAly4JoNdtGNz764jlU9gKL431VulAgMBAAGjVDBSMA4GA1UdDwEB/wQE
+# AwIBhjAPBgNVHRMBAf8EBTADAQH/MB0GA1UdDgQWBBTIftJqhSobyhmYBAcnz1AQ
+# T2ioojAQBgkrBgEEAYI3FQEEAwIBADANBgkqhkiG9w0BAQwFAAOCAgEAr2rd5hnn
+# LZRDGU7L6VCVZKUDkQKL4jaAOxWiUsIWGbZqWl10QzD0m/9gdAmxIR6QFm3FJI9c
+# Zohj9E/MffISTEAQiwGf2qnIrvKVG8+dBetJPnSgaFvlVixlHIJ+U9pW2UYXeZJF
+# xBA2CFIpF8svpvJ+1Gkkih6PsHMNzBxKq7Kq7aeRYwFkIqgyuH4yKLNncy2RtNwx
+# AQv3Rwqm8ddK7VZgxCwIo3tAsLx0J1KH1r6I3TeKiW5niB31yV2g/rarOoDXGpc8
+# FzYiQR6sTdWD5jw4vU8w6VSp07YEwzJ2YbuwGMUrGLPAgNW3lbBeUU0i/OxYqujY
+# lLSlLu2S3ucYfCFX3VVj979tzR/SpncocMfiWzpbCNJbTsgAlrPhgzavhgplXHT2
+# 6ux6anSg8Evu75SjrFDyh+3XOjCDyft9V77l4/hByuVkrrOj7FjshZrM77nq81YY
+# uVxzmq/FdxeDWds3GhhyVKVB0rYjdaNDmuV3fJZ5t0GNv+zcgKCf0Xd1WF81E+Al
+# GmcLfc4l+gcK5GEh2NQc5QfGNpn0ltDGFf5Ozdeui53bFv0ExpK91IjmqaOqu/dk
+# ODtfzAzQNb50GQOmxapMomE2gj4d8yu8l13bS3g7LfU772Aj6PXsCyM2la+YZr9T
+# 03u4aUoqlmZpxJTG9F9urJh4iIAGXKKy7aIwggbTMIIEu6ADAgECAhMzAAsdg6uv
+# 8RK1DeuAAAAACx2DMA0GCSqGSIb3DQEBDAUAMFoxCzAJBgNVBAYTAlVTMR4wHAYD
+# VQQKExVNaWNyb3NvZnQgQ29ycG9yYXRpb24xKzApBgNVBAMTIk1pY3Jvc29mdCBJ
+# RCBWZXJpZmllZCBDUyBFT0MgQ0EgMDMwHhcNMjYxMTI1MDM1MDM4WhcNMjYxMTI4
+# MDM1MDM4WjCBlDEOMAwGA1UEERMFMjc1NjAxCzAJBgNVBAYTAlVTMRcwFQYDVQQI
+# Ew5Ob3J0aCBDYXJvbGluYTEUMBIGA1UEBxMLTW9ycmlzdmlsbGUxIjAgBgNVBAoT
+# GVZpbmRoeWEgRGF0YSBTY2llbmNlIEluYy4xIjAgBgNVBAMTGVZpbmRoeWEgRGF0
+# YSBTY2llbmNlIEluYy4wggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQCO
+# tjc7KT/+a8OkKZ+b61/lKx3sOzxefX6w8MS+T34e4bUnK7iFniHq/nd7yuN+tMp2
+# ITjnjXT90EN/+czbWpq8AeiZCR46PaN1lFt7Q/HRwTwUv66SexOb5LSuflW248iO
+# pq7XJdvd8/sxk8mYnqDLSoG/Ie/Pr4FQnMnlW1NUWu69dSRWgRwRztTVoUIrFtfT
+# e2b8ou6KviPqBgMgp1h5EWccFHepW47FDdNhdxwp2HKkPrhZMYX+UgcT4OhJZ3jr
+# +HGfxqk1bQWU6Z2NgJfShJrD1V+fSBh0RZPJfZE7kQ6QYs4COzJxJMYDVUgHgrVH
+# zMKuzQjT62QK23ejc3cJHZyuwWnuFFNxnC16d5ybjdirzoosPxN0Hik6wRiI8VWw
+# i4PlEPG7uTu/3MAwNjAA05zG40UIrppnAh/KaVqHPsR7fST5jFyQ/8QrmqsT9Emj
+# sE3kpo6zFX8sdDX+e7rrjr7d/U/KjGCfgyw/m/Q/cLbOPnQKBadxx2Y/+jwH8OsC
+# AwEAAaOCAdUwggHRMAwGA1UdEwEB/wQCMAAwDgYDVR0PAQH/BAQDAgeAMDwGA1Ud
+# JQQ1MDMGCisGAQQBgjdhAQAGCCsGAQUFBwMDBhsrBgEEAYI3YYaYzlyBgJi6eoOc
+# wv88g4jT2gQwHQYDVR0OBBYEFCOVnkXERHqWkRyp+e8IBrPESdg7MB8GA1UdIwQY
+# MBaAFGtepTTDBcViSiFajqtzYGLUrGOFMGcGA1UdHwRgMF4wXKBaoFiGVmh0dHA6
+# Ly93d3cubWljcm9zb2Z0LmNvbS9wa2lvcHMvY3JsL01pY3Jvc29mdCUyMElEJTIw
+# VmVyaWZpZWQlMjBDUyUyMEVPQyUyMENBJTIwMDMuY3JsMHQGCCsGAQUFBwEBBGgw
+# ZjBkBggrBgEFBQcwAoZYaHR0cDovL3d3dy5taWNyb3NvZnQuY29tL3BraW9wcy9j
+# ZXJ0cy9NaWNyb3NvZnQlMjBJRCUyMFZlcmlmaWVkJTIwQ1MlMjBFT0MlMjBDQSUy
+# MDAzLmNydDBUBgNVHSAETTBLMEkGBFUdIAAwQTA/BggrBgEFBQcCARYzaHR0cDov
+# L3d3dy5taWNyb3NvZnQuY29tL3BraW9wcy9Eb2NzL1JlcG9zaXRvcnkuaHRtMA0G
+# CSqGSIb3DQEBDAUAA4ICAQDf/QP2k/nJ+aYgsf4H6MZi0M1lRRYNrm7DRyYfy51O
+# cIBoH3Ke0GePQPfmtv2FmPgEuJFXu6sNrx8SvQXbIwgxzTwD/rJjLTqB6p+PJxWn
+# wAvtcZK/h4mbI26rykpkbZOae+i+zJonmxuzZFD9r25hIVdfJEz1TNYhoqg4TtqD
+# KlHbIyFBl5lJM6xbMs2ZwWOj2bF/Ryv3ofe0bZbfsH5zRRZt+LusGkcaPWs7W4Dq
+# 3HKO9WMbd5NkH0Afs4PusLBGHGAOE/wwo7AuhqBYTFEpkunPMAT5XbjzqnxYgd7+
+# eRWS+nJ/8u4VQ+gegAUettvMvaP1OSFgfrtz0HeMCKkEzve/PB+kX6CLmYnGxfPV
+# 7QXEe/+lemVdNt+ncCmlmkS4neLvlwuc3iEaA6D3a93gWBuiXz4O7GwqA2U0NMVw
+# mbTwk5fkHQER2taLXgRLvZDV8zxRBRRZ3puDXGRmJMJQ8auN5RzlcaUDW/A55VlD
+# 9LcEIgmxil3fyxVgjDw0wxdK1NkdRiHq9KPXxAgYK6VBLGHMyDc02gay9c6Bfmta
+# oRbncVXEXw9O2apDsSwN8iE9Dr1+XSLZ5eojTEqx1y5cETkSJh7F1r2bxo5SMkAo
+# zXi7UmqfjhV/inWS6UCKcAtn8uWEcPGT3hjjmafor+jA5DHNMN86AJALwWX05y6x
+# WDCCBtMwggS7oAMCAQICEzMACx2Dq6/xErUN64AAAAALHYMwDQYJKoZIhvcNAQEM
+# BQAwWjELMAkGA1UEBhMCVVMxHjAcBgNVBAoTFU1pY3Jvc29mdCBDb3Jwb3JhdGlv
+# bjErMCkGA1UEAxMiTWljcm9zb2Z0IElEIFZlcmlmaWVkIENTIEVPQyBDQSAwMzAe
+# Fw0yNjExMjUwMzUwMzhaFw0yNjExMjgwMzUwMzhaMIGUMQ4wDAYDVQQREwUyNzU2
+# MDELMAkGA1UEBhMCVVMxFzAVBgNVBAgTDk5vcnRoIENhcm9saW5hMRQwEgYDVQQH
+# EwtNb3JyaXN2aWxsZTEiMCAGA1UEChMZVmluZGh5YSBEYXRhIFNjaWVuY2UgSW5j
+# LjEiMCAGA1UEAxMZVmluZGh5YSBEYXRhIFNjaWVuY2UgSW5jLjCCAaIwDQYJKoZI
+# hvcNAQEBBQADggGPADCCAYoCggGBAI62NzspP/5rw6Qpn5vrX+UrHew7PF59frDw
+# xL5Pfh7htScruIWeIer+d3vK4360ynYhOOeNdP3QQ3/5zNtamrwB6JkJHjo9o3WU
+# W3tD8dHBPBS/rpJ7E5vktK5+VbbjyI6mrtcl293z+zGTyZieoMtKgb8h78+vgVCc
+# yeVbU1Ra7r11JFaBHBHO1NWhQisW19N7Zvyi7oq+I+oGAyCnWHkRZxwUd6lbjsUN
+# 02F3HCnYcqQ+uFkxhf5SBxPg6ElneOv4cZ/GqTVtBZTpnY2Al9KEmsPVX59IGHRF
+# k8l9kTuRDpBizgI7MnEkxgNVSAeCtUfMwq7NCNPrZArbd6NzdwkdnK7Bae4UU3Gc
+# LXp3nJuN2KvOiiw/E3QeKTrBGIjxVbCLg+UQ8bu5O7/cwDA2MADTnMbjRQiummcC
+# H8ppWoc+xHt9JPmMXJD/xCuaqxP0SaOwTeSmjrMVfyx0Nf57uuuOvt39T8qMYJ+D
+# LD+b9D9wts4+dAoFp3HHZj/6PAfw6wIDAQABo4IB1TCCAdEwDAYDVR0TAQH/BAIw
+# ADAOBgNVHQ8BAf8EBAMCB4AwPAYDVR0lBDUwMwYKKwYBBAGCN2EBAAYIKwYBBQUH
+# AwMGGysGAQQBgjdhhpjOXIGAmLp6g5zC/zyDiNPaBDAdBgNVHQ4EFgQUI5WeRcRE
+# epaRHKn57wgGs8RJ2DswHwYDVR0jBBgwFoAUa16lNMMFxWJKIVqOq3NgYtSsY4Uw
+# ZwYDVR0fBGAwXjBcoFqgWIZWaHR0cDovL3d3dy5taWNyb3NvZnQuY29tL3BraW9w
+# cy9jcmwvTWljcm9zb2Z0JTIwSUQlMjBWZXJpZmllZCUyMENTJTIwRU9DJTIwQ0El
+# MjAwMy5jcmwwdAYIKwYBBQUHAQEEaDBmMGQGCCsGAQUFBzAChlhodHRwOi8vd3d3
+# Lm1pY3Jvc29mdC5jb20vcGtpb3BzL2NlcnRzL01pY3Jvc29mdCUyMElEJTIwVmVy
+# aWZpZWQlMjBDUyUyMEVPQyUyMENBJTIwMDMuY3J0MFQGA1UdIARNMEswSQYEVR0g
+# ADBBMD8GCCsGAQUFBwIBFjNodHRwOi8vd3d3Lm1pY3Jvc29mdC5jb20vcGtpb3Bz
+# L0RvY3MvUmVwb3NpdG9yeS5odG0wDQYJKoZIhvcNAQEMBQADggIBAN/9A/aT+cn5
+# piCx/gfoxmLQzWVFFg2ubsNHJh/LnU5wgGgfcp7QZ49A9+a2/YWY+AS4kVe7qw2v
+# HxK9BdsjCDHNPAP+smMtOoHqn48nFafAC+1xkr+HiZsjbqvKSmRtk5p76L7Mmieb
+# G7NkUP2vbmEhV18kTPVM1iGiqDhO2oMqUdsjIUGXmUkzrFsyzZnBY6PZsX9HK/eh
+# 97Rtlt+wfnNFFm34u6waRxo9aztbgOrcco71Yxt3k2QfQB+zg+6wsEYcYA4T/DCj
+# sC6GoFhMUSmS6c8wBPlduPOqfFiB3v55FZL6cn/y7hVD6B6ABR6228y9o/U5IWB+
+# u3PQd4wIqQTO9788H6RfoIuZicbF89XtBcR7/6V6ZV0236dwKaWaRLid4u+XC5ze
+# IRoDoPdr3eBYG6JfPg7sbCoDZTQ0xXCZtPCTl+QdARHa1oteBEu9kNXzPFEFFFne
+# m4NcZGYkwlDxq43lHOVxpQNb8DnlWUP0twQiCbGKXd/LFWCMPDTDF0rU2R1GIer0
+# o9fECBgrpUEsYczINzTaBrL1zoF+a1qhFudxVcRfD07ZqkOxLA3yIT0OvX5dItnl
+# 6iNMSrHXLlwRORImHsXWvZvGjlIyQCjNeLtSap+OFX+KdZLpQIpwC2fy5YRw8ZPe
+# GOOZp+iv6MDkMc0w3zoAkAvBZfTnLrFYMIIHKDCCBRCgAwIBAgITMwAAABUFPm4Z
+# jpMp2QAAAAAAFTANBgkqhkiG9w0BAQwFADBjMQswCQYDVQQGEwJVUzEeMBwGA1UE
+# ChMVTWljcm9zb2Z0IENvcnBvcmF0aW9uMTQwMgYDVQQDEytNaWNyb3NvZnQgSUQg
+# VmVyaWZpZWQgQ29kZSBTaWduaW5nIFBDQSAyMDIxMB4XDTI2MDMyNjE4MTEyOFoX
+# DTMxMDMyNjE4MTEyOFowWjELMAkGA1UEBhMCVVMxHjAcBgNVBAoTFU1pY3Jvc29m
+# dCBDb3Jwb3JhdGlvbjErMCkGA1UEAxMiTWljcm9zb2Z0IElEIFZlcmlmaWVkIENT
+# IEVPQyBDQSAwMzCCAiIwDQYJKoZIhvcNAQEBBQADggIPADCCAgoCggIBAOD0yz0C
+# qi8Ocx4+8w574rJuEJ3z6WiTNg5GVLeQFVex55xvIbAFyx6eWblsu0wY+OIgUvMF
+# AX6CGVVX9Tb2rkZx14QQEIdNMaEvaSgistzhSuWIxFxu/2Y4y1H+Xv/ECa/QXHgE
+# kefV0e3ft++sGpeYqMp8Z/kOnI7/6GdXtMSt4y1LX2I75uNn/0eemDc8KTR7thJt
+# FMWTH3sVnBFakLizc16lF9FdCH9YwCPsmaxh5VmiGLhMXnJbYkyslmrAdzLMlli0
+# PYeWejlkQmR2JlwRrEc6hubA7TpnUn1zbemz08YiEZqrWwosQDP0OhzmsuRhYa14
+# OuxwqECnaQhz+hiUf0iPoGQ6qqBYg0SQS0Lxk0bUxqT6HejrlqPSJAqZ3Fbshloc
+# 7ly7KgyL4q1h9d4giDexUhtLYQvyRS2wMZ0So2oCr+KypOLWNeot7qIqnWeLVI92
+# 89b0bTcJOxgXrxv/K4hBHBt2gEJd6Yw0kJLR2isJFjhvZYADLieDtIA1wSCsGBl/
+# nfn5B8tTmEbOsqMilsxptq5ZvkUpZQqQyw9xcWRdFY7iego+bgpaUXKmo6lsn8o4
+# 1VF4iXEdBF6AA4HMiFEHuCv0gNDWxzYyA6BD7FUZbiirgcPSZ8CLCLIuyRmuRpDs
+# mhqdiME1xH1FLbpjEBVtwG0uK0VPMIgSDll1AgMBAAGjggHcMIIB2DAOBgNVHQ8B
+# Af8EBAMCAYYwEAYJKwYBBAGCNxUBBAMCAQAwHQYDVR0OBBYEFGtepTTDBcViSiFa
+# jqtzYGLUrGOFMFQGA1UdIARNMEswSQYEVR0gADBBMD8GCCsGAQUFBwIBFjNodHRw
+# Oi8vd3d3Lm1pY3Jvc29mdC5jb20vcGtpb3BzL0RvY3MvUmVwb3NpdG9yeS5odG0w
+# GQYJKwYBBAGCNxQCBAweCgBTAHUAYgBDAEEwEgYDVR0TAQH/BAgwBgEB/wIBADAf
+# BgNVHSMEGDAWgBTZQSmwDw9jbO9p1/XNKZ6kSGow5jBwBgNVHR8EaTBnMGWgY6Bh
+# hl9odHRwOi8vd3d3Lm1pY3Jvc29mdC5jb20vcGtpb3BzL2NybC9NaWNyb3NvZnQl
+# MjBJRCUyMFZlcmlmaWVkJTIwQ29kZSUyMFNpZ25pbmclMjBQQ0ElMjAyMDIxLmNy
+# bDB9BggrBgEFBQcBAQRxMG8wbQYIKwYBBQUHMAKGYWh0dHA6Ly93d3cubWljcm9z
+# b2Z0LmNvbS9wa2lvcHMvY2VydHMvTWljcm9zb2Z0JTIwSUQlMjBWZXJpZmllZCUy
+# MENvZGUlMjBTaWduaW5nJTIwUENBJTIwMjAyMS5jcnQwDQYJKoZIhvcNAQEMBQAD
+# ggIBAF1uIjzPBctfyCUkSH/xDbZQwJSFYE7jpn0U+HA5HeZ2WpFUuRg6if8xzNTC
+# uMOHHdf31I8fk9J+WQahO+c71lYczlgVVik7s1i4H6Z9VIYAZnCIY4BJaTSLYHu+
+# f2cSUkmaiJfG6B8flh0GytSBO3QAU1eTOapOCT5LUfFvW7/QcKoQdVk+TYD/p4ld
+# hu2lEzkVzPTSOKxSX0FFmBJ5s4NXzlsHM696rILd/Q+ccLFEk2ExvzE/+wH9Ujul
+# /auF5JXvOpRK/y+f98gxuVd5pUiWmqirxI/0EkyMT8KhVcnGeRlBEzUVruQ33LO2
+# 9F46HFKA+ClnH9eX+OTDIQVUlMF8GnexOB8hz+maq/Z6G1qQvYASPvwSY49CiHEl
+# PfDJf4/vwYDbm0ukC/OPdEwwd3zPXxm65WL7rQwDMak4BIfUvw2Wvd9lFmdA76nL
+# J7YMK9iYdoh91SBgmqfuejHEZW/z35FoROHW2AIO/A2kUJIbu+XkDhqSj7Z/HjT2
+# v1NaNcLs6J/UhDlknMHhF/wa8GIdiO8yYemV52nUUZEt1JEVWkLf84qlljpq8ipm
+# nv7yk/9ZA/3TcN2Cu8BPpbjE84HFc9ri0aSw3dK6olqIVgdI3J4G5+fyKx66Nbgh
+# sFJscPgE+psXepn7ucb13938bb8vHiQf1wKYF+axl1KQea6QMIIHnjCCBYagAwIB
+# AgITMwAAAAeHozSje6WOHAAAAAAABzANBgkqhkiG9w0BAQwFADB3MQswCQYDVQQG
+# EwJVUzEeMBwGA1UEChMVTWljcm9zb2Z0IENvcnBvcmF0aW9uMUgwRgYDVQQDEz9N
+# aWNyb3NvZnQgSWRlbnRpdHkgVmVyaWZpY2F0aW9uIFJvb3QgQ2VydGlmaWNhdGUg
+# QXV0aG9yaXR5IDIwMjAwHhcNMjEwNDAxMjAwNTIwWhcNMzYwNDAxMjAxNTIwWjBj
+# MQswCQYDVQQGEwJVUzEeMBwGA1UEChMVTWljcm9zb2Z0IENvcnBvcmF0aW9uMTQw
+# MgYDVQQDEytNaWNyb3NvZnQgSUQgVmVyaWZpZWQgQ29kZSBTaWduaW5nIFBDQSAy
+# MDIxMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAsvDArxmIKOLdVHpM
+# SWxpCFUJtFL/ekr4weslKPdnF3cpTeuV8veqtmKVgok2rO0D05BpyvUDCg1wdsoE
+# tuxACEGcgHfjPF/nZsOkg7c0mV8hpMT/GvB4uhDvWXMIeQPsDgCzUGzTvoi76YDp
+# xDOxhgf8JuXWJzBDoLrmtThX01CE1TCCvH2sZD/+Hz3RDwl2MsvDSdX5rJDYVuR3
+# bjaj2QfzZFmwfccTKqMAHlrz4B7ac8g9zyxlTpkTuJGtFnLBGasoOnn5NyYlf0xF
+# 9/bjVRo4Gzg2Yc7KR7yhTVNiuTGH5h4eB9ajm1OCShIyhrKqgOkc4smz6obxO+Hx
+# KeJ9bYmPf6KLXVNLz8UaeARo0BatvJ82sLr2gqlFBdj1sYfqOf00Qm/3B4XGFPDK
+# /H04kteZEZsBRc3VT2d/iVd7OTLpSH9yCORV3oIZQB/Qr4nD4YT/lWkhVtw2v2s0
+# TnRJubL/hFMIQa86rcaGMhNsJrhysLNNMeBhiMezU1s5zpusf54qlYu2v5sZ5zL0
+# KvBDLHtL8F9gn6jOy3v7Jm0bbBHjrW5yQW7S36ALAt03QDpwW1JG1Hxu/FUXJbBO
+# 2AwwVG4Fre+ZQ5Od8ouwt59FpBxVOBGfN4vN2m3fZx1gqn52GvaiBz6ozorgIEjn
+# +PhUXILhAV5Q/ZgCJ0u2+ldFGjcCAwEAAaOCAjUwggIxMA4GA1UdDwEB/wQEAwIB
+# hjAQBgkrBgEEAYI3FQEEAwIBADAdBgNVHQ4EFgQU2UEpsA8PY2zvadf1zSmepEhq
+# MOYwVAYDVR0gBE0wSzBJBgRVHSAAMEEwPwYIKwYBBQUHAgEWM2h0dHA6Ly93d3cu
+# bWljcm9zb2Z0LmNvbS9wa2lvcHMvRG9jcy9SZXBvc2l0b3J5Lmh0bTAZBgkrBgEE
+# AYI3FAIEDB4KAFMAdQBiAEMAQTAPBgNVHRMBAf8EBTADAQH/MB8GA1UdIwQYMBaA
+# FMh+0mqFKhvKGZgEByfPUBBPaKiiMIGEBgNVHR8EfTB7MHmgd6B1hnNodHRwOi8v
+# d3d3Lm1pY3Jvc29mdC5jb20vcGtpb3BzL2NybC9NaWNyb3NvZnQlMjBJZGVudGl0
+# eSUyMFZlcmlmaWNhdGlvbiUyMFJvb3QlMjBDZXJ0aWZpY2F0ZSUyMEF1dGhvcml0
+# eSUyMDIwMjAuY3JsMIHDBggrBgEFBQcBAQSBtjCBszCBgQYIKwYBBQUHMAKGdWh0
+# dHA6Ly93d3cubWljcm9zb2Z0LmNvbS9wa2lvcHMvY2VydHMvTWljcm9zb2Z0JTIw
+# SWRlbnRpdHklMjBWZXJpZmljYXRpb24lMjBSb290JTIwQ2VydGlmaWNhdGUlMjBB
+# dXRob3JpdHklMjAyMDIwLmNydDAtBggrBgEFBQcwAYYhaHR0cDovL29uZW9jc3Au
+# bWljcm9zb2Z0LmNvbS9vY3NwMA0GCSqGSIb3DQEBDAUAA4ICAQB/JSqe/tSr6t1m
+# CttXI0y6XmyQ41uGWzl9xw+WYhvOL47BV09Dgfnm/tU4ieeZ7NAR5bguorTCNr58
+# HOcA1tcsHQqt0wJsdClsu8bpQD9e/al+lUgTUJEV80Xhco7xdgRrehbyhUf4pkeA
+# hBEjABvIUpD2LKPho5Z4DPCT5/0TlK02nlPwUbv9URREhVYCtsDM+31OFU3fDV8B
+# mQXv5hT2RurVsJHZgP4y26dJDVF+3pcbtvh7R6NEDuYHYihfmE2HdQRq5jRvLE1E
+# b59PYwISFCX2DaLZ+zpU4bX0I16ntKq4poGOFaaKtjIA1vRElItaOKcwtc04CBrX
+# SfyL2Op6mvNIxTk4OaswIkTXbFL81ZKGD+24uMCwo/pLNhn7VHLfnxlMVzHQVL+b
+# Ha9KhTyzwdG/L6uderJQn0cGpLQMStUuNDArxW2wF16QGZ1NtBWgKA8Kqv48M8Hf
+# FqNifN6+zt6J0GwzvU8g0rYGgTZR8zDEIJfeZxwWDHpSxB5FJ1VVU1LIAtB7o9PX
+# bjXzGifaIMYTzU4YKt4vMNwwBmetQDHhdAtTPplOXrnI9SI6HeTtjDD3iUN/7ygb
+# ahmYOHk7VB7fwT4ze+ErCbMh6gHV1UuXPiLciloNxH6K4aMfZN1oLVk6YFeIJEok
+# uPgNPa6EnTiOL60cPqfny+Fq8UiuZzGCGpQwghqQAgEBMHEwWjELMAkGA1UEBhMC
+# VVMxHjAcBgNVBAoTFU1pY3Jvc29mdCBDb3Jwb3JhdGlvbjErMCkGA1UEAxMiTWlj
+# cm9zb2Z0IElEIFZlcmlmaWVkIENTIEVPQyBDQSAwMwITMwALHYOrr/EStQ3rgAAA
+# AAsdgzANBglghkgBZQMEAgEFAKBeMBAGCisGAQQBgjcCAQwxAjAAMBkGCSqGSIb3
+# DQEJAzEMBgorBgEEAYI3AgEEMC8GCSqGSIb3DQEJBDEiBCBIZbCPKq5zZqmK/b0I
+# 92v/KVxWVwMa7rtbzN/+OkY6PTANBgkqhkiG9w0BAQEFAASCAYBb85IBAwN2163x
+# GatTDCG/N+FLBPWHK55kRd6nrJ3YxxTRV+WHjvf2ptMJaRnzz9y+AnLWvPMvXlOA
+# QBxiBZvLML0J485E/JtAE5iU55KAg/HteBuDxnxEsIowfzQCpyxuVdIbawD9laXW
+# aUQywljvpZANZ2EXNrIsDFDPJhIQKj7UpccPEwSFOd9tdmVL5nuGYCq1uTKDmQVR
+# 8cDI0gLiLkEkL5iT8uswgISQHvPAwEbEA0mN9sUeo8fRLd8jwIatfmLk+wYLoGqH
+# EHq2OLpaFRi9eNc9QyN17Ff37dGsvubli1XeahHNCJ0Cx842U2mrCv+T7SqJA+WN
+# 2OPSFkJiEyvAK4w17dz8bxklHXbtpG9LPOTSdhoBJFT5PlJPiQiOJkpADwEQz0l+
+# 10l4Rr+agnkZJxUaOb2Ey/CI1+4elY54OSHlIRUiIAB58A6c0nUCd8HHjv9E8hLU
+# I/8ILl8YBrg/VJS09LrY0ZR50LhVyNAqPRlsaubhBs3fdiTabLShghgUMIIYEAYK
+# KwYBBAGCNwMDATGCGAAwghf8BgkqhkiG9w0BBwKgghftMIIX6QIBAzEPMA0GCWCG
+# SAFlAwQCAQUAMIIBYgYLKoZIhvcNAQkQAQSgggFRBIIBTTCCAUkCAQEGCisGAQQB
+# hFkKAwEwMTANBglghkgBZQMEAgEFAAQgFYpJpxw5pn3VTUg9t7mUATyLvbkXBej9
+# C9X1xWjanU4CBmr8aW3J9BgTMjAyNjExMjYxOTM1MjYuOTQ2WjAEgAIB9KCB4aSB
+# 3jCB2zELMAkGA1UEBhMCVVMxEzARBgNVBAgTCldhc2hpbmd0b24xEDAOBgNVBAcT
+# B1JlZG1vbmQxHjAcBgNVBAoTFU1pY3Jvc29mdCBDb3Jwb3JhdGlvbjElMCMGA1UE
+# CxMcTWljcm9zb2Z0IEFtZXJpY2EgT3BlcmF0aW9uczEnMCUGA1UECxMeblNoaWVs
+# ZCBUU1MgRVNOOkE1MDAtMDVFMC1EOTQ3MTUwMwYDVQQDEyxNaWNyb3NvZnQgUHVi
+# bGljIFJTQSBUaW1lIFN0YW1waW5nIEF1dGhvcml0eaCCDyEwggeCMIIFaqADAgEC
+# AhMzAAAABeXPD/9mLsmHAAAAAAAFMA0GCSqGSIb3DQEBDAUAMHcxCzAJBgNVBAYT
+# AlVTMR4wHAYDVQQKExVNaWNyb3NvZnQgQ29ycG9yYXRpb24xSDBGBgNVBAMTP01p
+# Y3Jvc29mdCBJZGVudGl0eSBWZXJpZmljYXRpb24gUm9vdCBDZXJ0aWZpY2F0ZSBB
+# dXRob3JpdHkgMjAyMDAeFw0yMDExMTkyMDMyMzFaFw0zNTExMTkyMDQyMzFaMGEx
+# CzAJBgNVBAYTAlVTMR4wHAYDVQQKExVNaWNyb3NvZnQgQ29ycG9yYXRpb24xMjAw
+# BgNVBAMTKU1pY3Jvc29mdCBQdWJsaWMgUlNBIFRpbWVzdGFtcGluZyBDQSAyMDIw
+# MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAnnznUmP94MWfBX1jtQYi
+# oxwe1+eXM9ETBb1lRkd3kcFdcG9/sqtDlwxKoVIcaqDb+omFio5DHC4RBcbyQHjX
+# CwMk/l3TOYtgoBjxnG/eViS4sOx8y4gSq8Zg49REAf5huXhIkQRKe3Qxs8Sgp02K
+# HAznEa/Ssah8nWo5hJM1xznkRsFPu6rfDHeZeG1Wa1wISvlkpOQooTULFm809Z0Z
+# YlQ8Lp7i5F9YciFlyAKwn6yjN/kR4fkquUWfGmMopNq/B8U/pdoZkZZQbxNlqJOi
+# BGgCWpx69uKqKhTPVi3gVErnc/qi+dR8A2MiAz0kN0nh7SqINGbmw5OIRC0EsZ31
+# WF3Uxp3GgZwetEKxLms73KG/Z+MkeuaVDQQheangOEMGJ4pQZH55ngI0Tdy1bi69
+# INBV5Kn2HVJo9XxRYR/JPGAaM6xGl57Ei95HUw9NV/uC3yFjrhc087qLJQawSC3x
+# zY/EXzsT4I7sDbxOmM2rl4uKK6eEpurRduOQ2hTkmG1hSuWYBunFGNv21Kt4N20A
+# KmbeuSnGnsBCd2cjRKG79+TX+sTehawOoxfeOO/jR7wo3liwkGdzPJYHgnJ54Uxb
+# ckF914AqHOiEV7xTnD1a69w/UTxwjEugpIPMIIE67SFZ2PMo27xjlLAHWW3l1CEA
+# FjLNHd3EQ79PUr8FUXetXr0CAwEAAaOCAhswggIXMA4GA1UdDwEB/wQEAwIBhjAQ
+# BgkrBgEEAYI3FQEEAwIBADAdBgNVHQ4EFgQUa2koOjUvSGNAz3vYr0npPtk92yEw
+# VAYDVR0gBE0wSzBJBgRVHSAAMEEwPwYIKwYBBQUHAgEWM2h0dHA6Ly93d3cubWlj
+# cm9zb2Z0LmNvbS9wa2lvcHMvRG9jcy9SZXBvc2l0b3J5Lmh0bTATBgNVHSUEDDAK
+# BggrBgEFBQcDCDAZBgkrBgEEAYI3FAIEDB4KAFMAdQBiAEMAQTAPBgNVHRMBAf8E
+# BTADAQH/MB8GA1UdIwQYMBaAFMh+0mqFKhvKGZgEByfPUBBPaKiiMIGEBgNVHR8E
+# fTB7MHmgd6B1hnNodHRwOi8vd3d3Lm1pY3Jvc29mdC5jb20vcGtpb3BzL2NybC9N
+# aWNyb3NvZnQlMjBJZGVudGl0eSUyMFZlcmlmaWNhdGlvbiUyMFJvb3QlMjBDZXJ0
+# aWZpY2F0ZSUyMEF1dGhvcml0eSUyMDIwMjAuY3JsMIGUBggrBgEFBQcBAQSBhzCB
+# hDCBgQYIKwYBBQUHMAKGdWh0dHA6Ly93d3cubWljcm9zb2Z0LmNvbS9wa2lvcHMv
+# Y2VydHMvTWljcm9zb2Z0JTIwSWRlbnRpdHklMjBWZXJpZmljYXRpb24lMjBSb290
+# JTIwQ2VydGlmaWNhdGUlMjBBdXRob3JpdHklMjAyMDIwLmNydDANBgkqhkiG9w0B
+# AQwFAAOCAgEAX4h2x35ttVoVdedMeGj6TuHYRJklFaW4sTQ5r+k77iB79cSLNe+G
+# zRjv4pVjJviceW6AF6ycWoEYR0LYhaa0ozJLU5Yi+LCmcrdovkl53DNt4EXs87KD
+# ogYb9eGEndSpZ5ZM74LNvVzY0/nPISHz0Xva71QjD4h+8z2XMOZzY7YQ0Psw+ety
+# NZ1CesufU211rLslLKsO8F2aBs2cIo1k+aHOhrw9xw6JCWONNboZ497mwYW5EfN0
+# W3zL5s3ad4Xtm7yFM7Ujrhc0aqy3xL7D5FR2J7x9cLWMq7eb0oYioXhqV2tgFqbK
+# HeDick+P8tHYIFovIP7YG4ZkJWag1H91KlELGWi3SLv10o4KGag42pswjybTi4to
+# QcC/irAodDW8HNtX+cbz0sMptFJK+KObAnDFHEsukxD+7jFfEV9Hh/+CSxKRsmnu
+# iovCWIOb+H7DRon9TlxydiFhvu88o0w35JkNbJxTk4MhF/KgaXn0GxdH8elEa2Im
+# q45gaa8D+mTm8LWVydt4ytxYP/bqjN49D9NZ81coE6aQWm88TwIf4R4YZbOpMKN0
+# CyejaPNN41LGXHeCUMYmBx3PkP8ADHD1J2Cr/6tjuOOCztfp+o9Nc+ZoIAkpUcA/
+# X2gSMkgHAPUvIdtoSAHEUKiBhI6JQivRepyvWcl+JYbYbBh7pmgAXVswggeXMIIF
+# f6ADAgECAhMzAAAAYHIGJIpKBbjZAAAAAABgMA0GCSqGSIb3DQEBDAUAMGExCzAJ
+# BgNVBAYTAlVTMR4wHAYDVQQKExVNaWNyb3NvZnQgQ29ycG9yYXRpb24xMjAwBgNV
+# BAMTKU1pY3Jvc29mdCBQdWJsaWMgUlNBIFRpbWVzdGFtcGluZyBDQSAyMDIwMB4X
+# DTI2MDkxNzE4NTcyN1oXDTI3MDkxNDE4NTcyN1owgdsxCzAJBgNVBAYTAlVTMRMw
+# EQYDVQQIEwpXYXNoaW5ndG9uMRAwDgYDVQQHEwdSZWRtb25kMR4wHAYDVQQKExVN
+# aWNyb3NvZnQgQ29ycG9yYXRpb24xJTAjBgNVBAsTHE1pY3Jvc29mdCBBbWVyaWNh
+# IE9wZXJhdGlvbnMxJzAlBgNVBAsTHm5TaGllbGQgVFNTIEVTTjpBNTAwLTA1RTAt
+# RDk0NzE1MDMGA1UEAxMsTWljcm9zb2Z0IFB1YmxpYyBSU0EgVGltZSBTdGFtcGlu
+# ZyBBdXRob3JpdHkwggIiMA0GCSqGSIb3DQEBAQUAA4ICDwAwggIKAoICAQCaE2NL
+# wFPHivpDfMeASpyJR/YkExXCIhEJXza+XHOY1hGkA6ao2ad71PwUkWBnp707PqB7
+# OFEH4XwXj1KLqcH76xP65J0WzFdOUXyufOYEF5+L9niiFkra3EJXSc1wzDuEgJO8
+# QSo2ArhmWlyFdWvxyFj7FQsrJFRqs1cYjvJpuC+I9amZgH5b8ageWd9Xot3lqdg3
+# IfhRI5NJVVAD/Uilf70bg7vS52a97Sc1dMwdpmq1y25Pv6ItqWnoAPZRaSDRT+jO
+# 8vVlU8Zjdciqmg/hEg5TZIn5D2/wgDd5l4g20AicErzwL7sAW9/J2qu7o++A7JnC
+# bvvwkCat8EID4WM5jh/J9qKDWUlzXX/2xH4vrsFsteuPGZubow2DGMn3ov0uPJVU
+# pFbjkxsTChZ9inGRJns3lXP3Tz9ri2iDJdiqGmNybNR3BhB9e8pJdkwQXnFQYp5/
+# N+FZx845ERvqd9QoxNc0ggoRA9RWtKnTjAp/2pA7WyToq2gQ/XhkTWEjYHyQsCmk
+# b/8JYoPMoxQJNQ3LPxMZ5L8zBnyxPlq3ifwZhOPfUtO9rj1g1OKEkAsFJmJzJGfu
+# LwTc1AbkuGVTpFOco0YJWcx0gr9QVfFOVZhBAXew3cXNGlJebmTUM9qOI5Cor38Y
+# MQUWc4KijuiQsKGqfpUekuS4i1BA8G49scji3wIDAQABo4IByzCCAccwHQYDVR0O
+# BBYEFIhUKHRhUAQ7Ewm4gt6So7de2mpiMB8GA1UdIwQYMBaAFGtpKDo1L0hjQM97
+# 2K9J6T7ZPdshMGwGA1UdHwRlMGMwYaBfoF2GW2h0dHA6Ly93d3cubWljcm9zb2Z0
+# LmNvbS9wa2lvcHMvY3JsL01pY3Jvc29mdCUyMFB1YmxpYyUyMFJTQSUyMFRpbWVz
+# dGFtcGluZyUyMENBJTIwMjAyMC5jcmwweQYIKwYBBQUHAQEEbTBrMGkGCCsGAQUF
+# BzAChl1odHRwOi8vd3d3Lm1pY3Jvc29mdC5jb20vcGtpb3BzL2NlcnRzL01pY3Jv
+# c29mdCUyMFB1YmxpYyUyMFJTQSUyMFRpbWVzdGFtcGluZyUyMENBJTIwMjAyMC5j
+# cnQwDAYDVR0TAQH/BAIwADAWBgNVHSUBAf8EDDAKBggrBgEFBQcDCDAOBgNVHQ8B
+# Af8EBAMCB4AwZgYDVR0gBF8wXTBRBgwrBgEEAYI3TIN9AQEwQTA/BggrBgEFBQcC
+# ARYzaHR0cDovL3d3dy5taWNyb3NvZnQuY29tL3BraW9wcy9Eb2NzL1JlcG9zaXRv
+# cnkuaHRtMAgGBmeBDAEEAjANBgkqhkiG9w0BAQwFAAOCAgEAV4vmfykFNJc9GbTl
+# 2Jxub4K5oulwAz+QKHvLEpujstjXFiHDnIhr96U5YuOmFVa58aCecRcGqrja4YM8
+# 4DMVEUe4GXDyHbsLGW6ixMxzGzwSuz2uBBvs2Cccc259zOavuXOft2QhOcvBijiX
+# XbFuSSPZXALUvR5i1uEkSOypuBedo4fUCs49v+vGpe2dqsS4O9mIEzBs2XsuRBeV
+# OYNKOHwCcXlXw4Ka8B5LPsMwbfMO3GYVt/NXQGx4lZPPVmInNNe84JUaHSwILSb7
+# FUHGmf58TySy2QohU7wPgxmsC32uhAVgf8Aqjd2dOOurzxS4DvqqlFpmGvT7N/aI
+# XSAoAcGAZg82c9nvcgdBEkxCJ9IKr8yhZBrfw7ex9pwNHa+DG8Nn6N+jstAVeD4I
+# KAfaHPodl+F8PxKdN72YBgdj9ExoeFH36MnSqVu8WMdoQEXeKwCpaimxMlZUMw8T
+# LjuHA4h+QDIv1zj9xwiXNLScUdErGE3ng5fU39s3BnHBtIcuhftj5VJ1YR+n/Cud
+# tSh8jkrKFqB7iBk4xle3fdzHFUUYGtOSqk27E2sBha/22Ex91IRC8ZV6UCAvJ50y
+# NCRX97xQP+Vrs3nx1Z3Nw2VcVt81F78WHOx/hKtbUiWXIW5cjYaxnJdjUoeEKcAa
+# Tyni13gki4MhW2rpGgFeECXSABYxggdGMIIHQgIBATB4MGExCzAJBgNVBAYTAlVT
+# MR4wHAYDVQQKExVNaWNyb3NvZnQgQ29ycG9yYXRpb24xMjAwBgNVBAMTKU1pY3Jv
+# c29mdCBQdWJsaWMgUlNBIFRpbWVzdGFtcGluZyBDQSAyMDIwAhMzAAAAYHIGJIpK
+# BbjZAAAAAABgMA0GCWCGSAFlAwQCAQUAoIIEnzARBgsqhkiG9w0BCRACDzECBQAw
+# GgYJKoZIhvcNAQkDMQ0GCyqGSIb3DQEJEAEEMBwGCSqGSIb3DQEJBTEPFw0yNjEx
+# MjYxOTM1MjZaMC8GCSqGSIb3DQEJBDEiBCBwgKqzDM7UQ/8AzYlJScritHocP417
+# CN3DF6SZXRhexTCBuQYLKoZIhvcNAQkQAi8xgakwgaYwgaMwgaAEIDfLjLnwvS54
+# utKqPKxmcYlH7Orna0xc019MpXpStgKzMHwwZaRjMGExCzAJBgNVBAYTAlVTMR4w
+# HAYDVQQKExVNaWNyb3NvZnQgQ29ycG9yYXRpb24xMjAwBgNVBAMTKU1pY3Jvc29m
+# dCBQdWJsaWMgUlNBIFRpbWVzdGFtcGluZyBDQSAyMDIwAhMzAAAAYHIGJIpKBbjZ
+# AAAAAABgMIIDYQYLKoZIhvcNAQkQAhIxggNQMIIDTKGCA0gwggNEMIICLAIBATCC
+# AQmhgeGkgd4wgdsxCzAJBgNVBAYTAlVTMRMwEQYDVQQIEwpXYXNoaW5ndG9uMRAw
+# DgYDVQQHEwdSZWRtb25kMR4wHAYDVQQKExVNaWNyb3NvZnQgQ29ycG9yYXRpb24x
+# JTAjBgNVBAsTHE1pY3Jvc29mdCBBbWVyaWNhIE9wZXJhdGlvbnMxJzAlBgNVBAsT
+# Hm5TaGllbGQgVFNTIEVTTjpBNTAwLTA1RTAtRDk0NzE1MDMGA1UEAxMsTWljcm9z
+# b2Z0IFB1YmxpYyBSU0EgVGltZSBTdGFtcGluZyBBdXRob3JpdHmiIwoBATAHBgUr
+# DgMCGgMVAJe/M8jCvUlk8+ItY60JUWKjdUI3oGcwZaRjMGExCzAJBgNVBAYTAlVT
+# MR4wHAYDVQQKExVNaWNyb3NvZnQgQ29ycG9yYXRpb24xMjAwBgNVBAMTKU1pY3Jv
+# c29mdCBQdWJsaWMgUlNBIFRpbWVzdGFtcGluZyBDQSAyMDIwMA0GCSqGSIb3DQEB
+# CwUAAgUA7rLFUTAiGA8yMDI2MTEyNjE0NDg0OVoYDzIwMjYxMTI3MTQ0ODQ5WjB3
+# MD0GCisGAQQBhFkKBAExLzAtMAoCBQDussVRAgEAMAoCAQACAiFKAgH/MAcCAQAC
+# AhNtMAoCBQDutBbRAgEAMDYGCisGAQQBhFkKBAIxKDAmMAwGCisGAQQBhFkKAwKg
+# CjAIAgEAAgMHoSChCjAIAgEAAgMBhqAwDQYJKoZIhvcNAQELBQADggEBAASwdwej
+# 6m8KSJaByADM5GLH+Vdxw4pi7UiZH1nz1FRm89w8K4/AxmTgawM5wvrbYiiAG9MU
+# Wo/nVJKjm7buoCs870zJi04Au0I90oH3rn7nznED0Wvwmi8jTh/PushYsffyTkuU
+# N7QYAcZlOaVGmlqsQ7HD74WlS2il27hZxO2B1289Wd/psFxZQVaF/gZqaQ43pTdt
+# jtFEs8MmKULVH9Kx3GU1H/mg1776g9BclTui5U61S5G6IelPQVk+xpo2jEm5Izy9
+# OBoaXBYdFYhyZ41Awfigo5p6Dxjk9XfOYaWPDPaZHjrEVv87pvbrYVPMiIsCWN75
+# 2tKAxYtB+CTC3qUwDQYJKoZIhvcNAQEBBQAEggIAbsAU/8dpk5ziKz5eof81p4vO
+# rPnc4hnktxZwhgB6VPTV9bM4o2DEsquiSfmlYi6YOiADxENJxBGqHi3KEMD/e29N
+# 4OTkQP/2d1MKRRC2lCUMYmJigyWZ4FI4fnRY137lMouBDf95xY3VfORRWqdR8U+h
+# zr7jmtEn6r6JtCnMBdEDHrZmhufxBnaNuh+P6wYKAo4gLyxZTcm5vTOO1He0wkWc
+# LfXN5zFYkW549NHqfQ74ytStN02kHoCmJNxnlPwg0qFHzbbIBzs+vNNpaomf7+2F
+# lXVS6r6pe6/LsWQRr9d3bVuGFsO/41ruCsaWJzgYN0dwagRXr5HA/91ngd9Yjosf
+# GbeSGOILHudg3aZkF40YOCLsiaRGTG0OvK43vQsvDw4R8Kbap7okh3MxVPXdl0/C
+# dhI6UWhpUwlCsVM8SC+pHePmSQXPOahSmY1HfOmwF5BKYYxN6p6+hYoYF+1RUh1i
+# BXytEH52YKIvltwPt/Zkb/hrkx7T4+iMt/hi9zcQzrmKWye1A0s+IzJ6CieUQCpM
+# 445D5CpM1gpa+yCuDeH7UlGnQRYjJC0DUwwaNPvrWHnI8ne3l0qRfPpLo57hCIsZ
+# xU8i+1qSQhrqlXgjzZO810He+HPmcTSGEBwUe+Aiqo2TENNXNGGNRIkNJmp5B9Qd
+# fx/CorAgQSsp7zADh1w=
+# SIG # End signature block

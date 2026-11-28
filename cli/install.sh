@@ -15,16 +15,22 @@
 # --uninstall-helper signs it out (`unlink --per-user`), stops it, removes its folder and its
 # unit; genefox stays.
 #
-# macOS, --helper: also installs the standalone account helper for Macs
+# macOS, every install (the agent plugin's included): stages the release's signed helper bundle,
+# verified, under <prefix>/libexec with a launcher in bin, and registers and starts nothing; a
+# plugin's genefox registers it on first use.
+# macOS, --helper: also registers and starts the standalone account helper for Macs
 # without the GeneFox app. After the checks below it verifies bin/genefox-helper's signature
 # against the helper's pinned requirement (`codesign --verify --strict`, `--test-requirement`),
-# installs its signed bundle under <prefix>/libexec and a launcher in bin, then runs `genefox-helper install --user`, which
+# installs its signed bundle under <prefix>/libexec and a launcher in bin, then runs
+# `genefox-helper install --user --supplier cli:prefix-<hash> --from <that bundle>`, which stages a stable copy in
+# ~/Library/Application Support/GeneFox/HelperBundles, records this prefix as a supplier, and
 # writes ~/Library/LaunchAgents/com.vds.GeneFox.helper.plist and bootstraps it into
 # gui/<uid>. No sudo. The prefix is the user's, so these checks catch accidents; the
 # boundary is the provisioned keychain access group, which a swapped binary cannot claim.
 # Homebrew's formula runs the same path (no `brew services`).
-# --uninstall-helper runs `genefox-helper uninstall --user` (keychain items, agent, folder)
-# and removes the binary.
+# --uninstall-helper runs `genefox-helper uninstall --user --supplier cli:prefix-<hash>`, which drops
+# this prefix's entry (the helper switches to another install's copy, if any; the last one out signs
+# out and removes the keychain items, agent, folder and copies), and removes the binary.
 #
 # What it does, in order, and why nothing is unpacked before both checks pass:
 #
@@ -169,12 +175,18 @@ if [ "$helper" = yes ] || [ "$uninstall_helper" = yes ]; then
     [ "$(uname -s)" = Darwin ] || die "--helper and --uninstall-helper are for macOS (Windows: genefox-helper install; Linux: see the GeneFox site)"
 fi
 
+# This prefix's registration with the macOS helper: one supplier per prefix,
+# so a Homebrew and a script install, or two prefixes, each keep their own entry.
+helper_supplier() {
+    printf 'cli:prefix-%s' "$(printf '%s' "$prefix" | /usr/bin/shasum -a 256 | cut -c1-12)"
+}
+
 # ---- --uninstall-helper: nothing is downloaded --------------------------------------------
 if [ "$uninstall_helper" = yes ]; then
     [ -x "$prefix/bin/genefox-helper" ] || die "no genefox-helper at $prefix/bin"
     # The trusted reader removes its own keychain items, then the agent and its folder.
     # shellcheck disable=SC2086
-    if "$prefix/bin/genefox-helper" uninstall --user ${GENEFOX_HELPER_ARGS:-}; then status=0; else status=$?; fi
+    if "$prefix/bin/genefox-helper" uninstall --user --supplier "$(helper_supplier)" ${GENEFOX_HELPER_ARGS:-}; then status=0; else status=$?; fi
     if [ $status -ne 0 ]; then
         say "cleanup was incomplete; kept the helper launcher so you can retry after addressing the reported items"
         exit "$status"
@@ -769,46 +781,69 @@ elif [ -f "$user_unit_dir/$USER_UNIT" ]; then
     user_systemd && { user_run systemctl --user restart "$USER_UNIT" || true; say "restarted the per-user helper"; }
 fi
 
-# ---- 4b. the macOS account helper (--helper) -----------------------------------------------
-if [ "$helper" = yes ]; then
+# ---- 4b. the macOS account helper ---------------------------------------------------------
+# The release's signed helper bundle is staged, verified, under <prefix>/libexec on every macOS
+# install, the agent plugin's included (user decision 2026-11-17). Staging
+# registers nothing and starts nothing: it is what lets a plugin's genefox register the helper on
+# first use. Only --helper (or that first use) registers it. Without --helper a bundle that fails a
+# check is left out with a note; with it, the install stops.
+helper_note() {
+    if [ "$helper" = yes ]; then die "$1"; fi
+    say "note: the account helper bundle was not staged: $1"
+    return 1
+}
+stage_mac_helper() {
     happ="$src/libexec/GeneFoxHelper.app"
     hsrc="$happ/Contents/MacOS/genefox-helper"
-    [ -x "$hsrc" ] && [ -f "$happ/Contents/embedded.provisionprofile" ] \
-        || die "this release has no provisioned helper bundle. genefox was installed; the helper was not."
-    /usr/bin/codesign --verify --strict --deep "$happ" 2>/dev/null || die "the helper bundle's signature does not verify. The helper was not installed."
+    { [ -x "$hsrc" ] && [ -f "$happ/Contents/embedded.provisionprofile" ]; } \
+        || { helper_note "this release has no provisioned helper bundle. genefox was installed; the helper was not."; return 1; }
+    /usr/bin/codesign --verify --strict --deep "$happ" 2>/dev/null || { helper_note "the helper bundle's signature does not verify. The helper was not installed."; return 1; }
     /usr/bin/codesign --test-requirement="=$GENEFOX_HELPER_REQUIREMENT" --verify "$happ" 2>/dev/null \
-        || die "the bundle is not GeneFox's signed helper. The helper was not installed."
-    "$hsrc" check-custody || die "the helper's protected keychain entitlement was refused. The helper was not installed."
+        || { helper_note "the bundle is not GeneFox's signed helper. The helper was not installed."; return 1; }
+    # Custody (the profile's keychain group) is checked where the helper is registered: here with
+    # --helper, and by `install --user` itself on first use.
+    if [ "$helper" = yes ]; then
+        "$hsrc" check-custody || { helper_note "the helper's protected keychain entitlement was refused. The helper was not installed."; return 1; }
+    fi
     # Versioned immutable bundles keep an interrupted upgrade from damaging the old binary.
     hhash="$(/usr/bin/codesign -dvvv "$happ" 2>&1 | sed -n 's/^CDHash=//p')"
-    case "$hhash" in ''|*[!0-9a-fA-F]*) die "could not read the helper code-directory hash" ;; esac
-    [ "${#hhash}" = 40 ] || die "the helper code-directory hash is malformed"
+    case "$hhash" in ''|*[!0-9a-fA-F]*) helper_note "could not read the helper code-directory hash"; return 1 ;; esac
+    [ "${#hhash}" = 40 ] || { helper_note "the helper code-directory hash is malformed"; return 1; }
     hname="GeneFoxHelper-$hhash.app"
     mkdir -p "$prefix/libexec"
-    [ ! -L "$prefix/libexec" ] || die "refused a symbolic-link helper bundle directory"
+    [ ! -L "$prefix/libexec" ] || { helper_note "refused a symbolic-link helper bundle directory"; return 1; }
     hdst="$prefix/libexec/$hname"
     if [ ! -e "$hdst" ]; then
         hstage="$prefix/libexec/.GeneFoxHelper-$$.app"
-        [ ! -e "$hstage" ] && [ ! -L "$hstage" ] || die "helper staging directory already exists"
+        { [ ! -e "$hstage" ] && [ ! -L "$hstage" ]; } || { helper_note "helper staging directory already exists"; return 1; }
         /usr/bin/ditto "$happ" "$hstage"
-        /usr/bin/codesign --verify --strict --deep "$hstage" || die "copied helper signature does not verify"
+        /usr/bin/codesign --verify --strict --deep "$hstage" || { rm -rf "$hstage"; helper_note "copied helper signature does not verify"; return 1; }
         mv "$hstage" "$hdst"
     fi
-    [ ! -L "$hdst" ] || die "refused a symbolic-link helper bundle"
-    /usr/bin/codesign --verify --strict --deep "$hdst" || die "installed helper signature does not verify"
+    [ ! -L "$hdst" ] || { helper_note "refused a symbolic-link helper bundle"; return 1; }
+    /usr/bin/codesign --verify --strict --deep "$hdst" || { helper_note "installed helper signature does not verify"; return 1; }
     /usr/bin/codesign --test-requirement="=$GENEFOX_HELPER_REQUIREMENT" --verify "$hdst" \
-        || die "installed bundle is not GeneFox's signed helper"
+        || { helper_note "installed bundle is not GeneFox's signed helper"; return 1; }
     installed_hash="$(/usr/bin/codesign -dvvv "$hdst" 2>&1 | sed -n 's/^CDHash=//p')"
-    [ "$installed_hash" = "$hhash" ] || die "the existing helper bundle differs from this verified release"
-    "$hdst/Contents/MacOS/genefox-helper" check-custody || die "the installed helper's protected custody was refused"
+    [ "$installed_hash" = "$hhash" ] || { helper_note "the existing helper bundle differs from this verified release"; return 1; }
+    if [ "$helper" = yes ]; then
+        "$hdst/Contents/MacOS/genefox-helper" check-custody || { helper_note "the installed helper's protected custody was refused"; return 1; }
+    fi
     # The launcher carries no entitlement. Only the executable inside the signed bundle does.
     hlauncher="$prefix/bin/.genefox-helper-$$"
-    [ ! -e "$hlauncher" ] && [ ! -L "$hlauncher" ] || die "helper launcher staging file already exists"
+    { [ ! -e "$hlauncher" ] && [ ! -L "$hlauncher" ]; } || { helper_note "helper launcher staging file already exists"; return 1; }
     printf '#!/bin/sh\nexec "$(dirname "$0")/../libexec/%s/Contents/MacOS/genefox-helper" "$@"\n' "$hname" > "$hlauncher"
     chmod 755 "$hlauncher"
     mv -f "$hlauncher" "$prefix/bin/genefox-helper"
-    "$prefix/bin/genefox-helper" install --user || die "genefox-helper install --user failed; see its message above."
-    "$prefix/bin/genefox-helper" status || true
+    return 0
+}
+if [ "$(uname -s)" = Darwin ] && { [ "$helper" = yes ] || [ -d "$src/libexec/GeneFoxHelper.app" ]; }; then
+    if stage_mac_helper && [ "$helper" = yes ]; then
+        # shellcheck disable=SC2086
+        "$prefix/bin/genefox-helper" install --user --supplier "$(helper_supplier)" --from "$hdst" ${GENEFOX_HELPER_ARGS:-} \
+            || die "genefox-helper install --user failed; see its message above."
+        "$prefix/bin/genefox-helper" status || true
+    fi
 fi
 
 # ---- 5. smoke -------------------------------------------------------------------------
