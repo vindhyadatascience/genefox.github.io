@@ -272,7 +272,7 @@
           cmd = "pip install genefox==" + p.version;
           page = "https://pypi.org/project/genefox/" + p.version + "/";
         } else {
-          cmd = "remotes::install_url(\"" + p.artifacts[0].url + "\")";
+          cmd = "remotes::install_github(\"vindhyadatascience/genefox-r@v" + p.version + "\")";
           page = "https://github.com/vindhyadatascience/genefox-r/releases/tag/v" + p.version;
         }
         s.querySelector("[data-cmd]").textContent = cmd;
