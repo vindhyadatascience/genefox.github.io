@@ -179,7 +179,6 @@
     // none, or a missing or malformed file, shows the coming-soon state. Nothing links to a
     // file the manifest does not name.
     (function () {
-      var VT = "https://www.virustotal.com/gui/file/";
       var BUCKET = "https://storage.googleapis.com/vds-genefox-releases/";
       var ALLOWED = {
         mac: BUCKET + "genefox-app/",
@@ -200,13 +199,12 @@
         if (!str(a.label, TEXT) || !str(a.filename, FILE) || !str(a.sha256, SHA)) return null;
         if (a.filename.indexOf(version) < 0 || !allowedUrl(product, a.url, a.filename)) return null;
         if (typeof a.sizeBytes !== "number" || a.sizeBytes % 1 !== 0 || a.sizeBytes <= 0) return null;
-        if (a.virustotal !== VT + a.sha256) return null;
         if (!str(a.signing, TEXT) || !str(a.minOS, TEXT)) return null;
         var contents = (Array.isArray(a.contents) ? a.contents : []).filter(function (c) {
-          return c && str(c.name, FILE) && str(c.sha256, SHA) && c.virustotal === VT + c.sha256;
+          return c && str(c.name, FILE) && str(c.sha256, SHA);
         });
         return { label: a.label, filename: a.filename, url: a.url, size: a.sizeBytes, sha: a.sha256,
-                 vt: a.virustotal, signing: a.signing, minOS: a.minOS, contents: contents };
+                 signing: a.signing, minOS: a.minOS, contents: contents };
       }
       function product(doc, name) {
         var p = doc && doc.products && doc.products[name];
@@ -223,14 +221,10 @@
         return n;
       }
       function size(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
-      function hashLine(parent, sha, vt, prefix) {
+      function hashLine(parent, sha, prefix) {
         var line = el("div", "meta");
         line.appendChild(document.createTextNode((prefix || "") + "SHA-256 "));
         line.appendChild(el("span", "hash", sha));
-        line.appendChild(document.createTextNode(" · "));
-        var scan = el("a", null, "VirusTotal");
-        scan.href = vt; scan.rel = "noopener";
-        line.appendChild(scan);
         parent.appendChild(line);
       }
       function fileItem(a, event) {
@@ -240,8 +234,8 @@
         if (event) link.setAttribute("data-ga-event", event);
         li.appendChild(link);
         li.appendChild(el("div", "meta", a.filename + " · " + size(a.size) + " · " + a.minOS + " · " + a.signing));
-        hashLine(li, a.sha, a.vt);
-        a.contents.forEach(function (c) { hashLine(li, c.sha256, c.virustotal, c.name + " inside: "); });
+        hashLine(li, a.sha);
+        a.contents.forEach(function (c) { hashLine(li, c.sha256, c.name + " inside: "); });
         return li;
       }
       function show(section, on) {
@@ -257,7 +251,7 @@
         direct.href = a.url;
         direct.hidden = false;
         body.appendChild(el("div", "meta", "Direct download: version " + p.version + " · " + size(a.size) + " · " + a.minOS + " · " + a.signing));
-        hashLine(body, a.sha, a.vt);
+        hashLine(body, a.sha);
         show(s, true);
       }
       function renderCli(p) {
