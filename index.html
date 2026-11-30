@@ -95,14 +95,19 @@
     background:rgba(255,255,255,.04);border:1px solid var(--line-strong);transition:transform .18s,border-color .25s,background .25s}
   .store-badge:hover{transform:translateY(-2px);border-color:var(--pink);background:rgba(213,123,186,.08)}
   .store-badge svg{width:24px;height:24px;flex:none;fill:var(--text)}
+  .store-badge .sb-l,.store-badge .sb-b{display:block;text-align:left}
   .store-badge .sb-l{font-size:10.5px;color:var(--muted);letter-spacing:.04em;line-height:1.1}
   .store-badge .sb-b{font-family:var(--display);font-weight:600;font-size:16px;letter-spacing:-.01em;color:var(--text);line-height:1.15}
   .hero-meta{margin-top:26px;display:flex;gap:22px;flex-wrap:wrap;font-family:var(--mono);font-size:12.5px;color:var(--muted-dim);letter-spacing:.02em}
   .hero-meta b{color:var(--pink);font-weight:500}
-  .agent-link{margin-top:18px;font-size:15px}
-  .agent-link a{color:var(--pink);text-decoration:none;border-bottom:1px solid rgba(226,79,182,.45)}
-  .agent-link a:hover{color:var(--magenta-hot)}
-  .cta-band .agent-link{text-align:center}
+  .way-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+  .way-chip{display:inline-flex;align-items:center;gap:8px;padding:8px 14px 8px 12px;border-radius:11px;
+    font-size:14px;font-weight:600;color:var(--text);background:rgba(255,255,255,.02);border:1px solid var(--line-strong);
+    transition:transform .18s,border-color .25s,background .25s}
+  .way-chip:hover{transform:translateY(-2px);border-color:var(--pink);background:rgba(213,123,186,.08)}
+  .way-chip svg{width:16px;height:16px;flex:none;stroke:var(--pink);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .cta-band .way-row{justify-content:center}
+  .hero .way-row{display:grid;grid-template-columns:repeat(2,max-content)}
 
   /* ---------- phone console ---------- */
   .console-wrap{position:relative;justify-self:center;perspective:1400px}
@@ -303,7 +308,12 @@
             <span><span class="sb-l">Get it on</span><span class="sb-b">Google Play</span></span>
           </a>
         </div>
-        <p class="agent-link"><a href="#use">Also as a command-line tool, AI assistant plugin, Python and R packages, and containers &rarr;</a></p>
+        <nav class="way-row" aria-label="Other ways to use GeneFox">
+          <a class="way-chip" href="/download/#cli"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3"/><path d="M12 15h5"/></svg>Command line</a>
+          <a class="way-chip" href="/download/#agents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5z"/><path d="M8 9.5h8"/><path d="M8 12.5h5"/></svg>AI assistant plugin</a>
+          <a class="way-chip" href="/download/#packages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5"/><path d="M15 7l5 5-5 5"/></svg>Python &amp; R</a>
+          <a class="way-chip" href="/containers/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/></svg>Containers</a>
+        </nav>
         <div class="hero-meta">
           <span>iPhone · iPad · Mac · Android · Windows · Linux</span>
           <span><b>On-device</b> statistics</span>
@@ -655,7 +665,12 @@
             <span><span class="sb-l">Get it on</span><span class="sb-b">Google Play</span></span>
           </a>
         </div>
-        <p class="agent-link"><a href="/download/#agents">Use GeneFox from Claude Code, Codex and other AI assistants &rarr;</a></p>
+        <nav class="way-row" aria-label="Other ways to use GeneFox">
+          <a class="way-chip" href="/download/#cli"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3"/><path d="M12 15h5"/></svg>Command line</a>
+          <a class="way-chip" href="/download/#agents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5z"/><path d="M8 9.5h8"/><path d="M8 12.5h5"/></svg>AI assistant plugin</a>
+          <a class="way-chip" href="/download/#packages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5"/><path d="M15 7l5 5-5 5"/></svg>Python &amp; R</a>
+          <a class="way-chip" href="/containers/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/></svg>Containers</a>
+        </nav>
       </div>
     </div>
   </section>
