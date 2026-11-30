@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneFox containers</title>
-<meta name="description" content="GeneFox container images on GitHub Container Registry: Python, R and a workbench with JupyterLab, RStudio Server, Codex, Claude Code and the GeneFox plugin. Linux amd64 and arm64.">
+<meta name="description" content="GeneFox container images on GitHub Container Registry: a workbench with JupyterLab, RStudio Server, Codex, Claude Code and the GeneFox plugin, plus smaller Python and R images. Linux amd64 and arm64.">
 <link rel="icon" type="image/png" href="../assets/genefox-icon.png">
 <link rel="canonical" href="https://genefox.app/containers/">
 <style>
@@ -57,32 +57,18 @@
       <h2 id="images-h">Images</h2>
       <p>Each image includes the GeneFox command-line tool of the same release, installed from its signed public release.</p>
       <ul class="images">
+        <li><code class="label">ghcr.io/vindhyadatascience/genefox-workbench</code>
+          <div class="meta">The default: GeneFox CLI, Python and R clients, JupyterLab, RStudio Server, Codex, Claude Code and the GeneFox plugin.</div></li>
         <li><code class="label">ghcr.io/vindhyadatascience/genefox-python</code>
           <div class="meta">GeneFox CLI and Python client, with NumPy, pandas, Polars, AnnData and xarray.</div></li>
         <li><code class="label">ghcr.io/vindhyadatascience/genefox-r</code>
           <div class="meta">GeneFox CLI and R client, with tidyverse, data.table, SummarizedExperiment and GenomicRanges.</div></li>
-        <li><code class="label">ghcr.io/vindhyadatascience/genefox-workbench</code>
-          <div class="meta">Both clients, JupyterLab, RStudio Server, Codex, Claude Code and the GeneFox plugin.</div></li>
       </ul>
       <p class="note">Tags: <code>1.1.2</code> is fixed to that release; <code>1.1</code> and <code>latest</code> move to the newest one.</p>
     </section>
 
-    <section id="python-r" aria-labelledby="pr-h">
-      <h2 id="pr-h">Python or R image</h2>
-      <div class="cmd"><code>docker pull \
-  ghcr.io/vindhyadatascience/genefox-python:1.1.2
-docker run --rm \
-  ghcr.io/vindhyadatascience/genefox-python:1.1.2 \
-  genefox --version</code><button type="button" class="copy">Copy</button></div>
-      <h3>Mount your project at /workspace</h3>
-      <div class="cmd"><code>docker run --rm -it \
-  --mount type=bind,src=/absolute/path/to/project,dst=/workspace \
-  ghcr.io/vindhyadatascience/genefox-python:1.1.2</code><button type="button" class="copy">Copy</button></div>
-      <p class="note">For R, use <code>genefox-r</code>. Both run as the unprivileged <code>genefox</code> user (UID/GID 1000), which must be able to write to the mounted project.</p>
-    </section>
-
     <section id="workbench" aria-labelledby="wb-h">
-      <h2 id="wb-h">Workbench</h2>
+      <h2 id="wb-h">Get started: the workbench</h2>
       <p>Run with Docker Compose from the <a href="https://github.com/vindhyadatascience/genefox-containers">genefox-containers</a> repository. Copy <code>.env.example</code> to <code>.env</code> and set your workspace and a private password file (mode 0600).</p>
       <div class="cmd"><code>git clone --branch v1.1.2 \
   https://github.com/vindhyadatascience/genefox-containers.git
@@ -105,11 +91,26 @@ genefox-claude</code><button type="button" class="copy">Copy</button></div>
       <p class="note">Ports bind to 127.0.0.1 only. Codex and Claude Code sign in with your own OpenAI or Anthropic account. <code>docker compose down --volumes</code> also removes cached sign-ins.</p>
     </section>
 
+    <section id="python-r" aria-labelledby="pr-h">
+      <h2 id="pr-h">Smaller images: Python or R</h2>
+      <p>Just the CLI and one client, for scripts and pipelines.</p>
+      <div class="cmd"><code>docker pull \
+  ghcr.io/vindhyadatascience/genefox-python:1.1.2
+docker run --rm \
+  ghcr.io/vindhyadatascience/genefox-python:1.1.2 \
+  genefox --version</code><button type="button" class="copy">Copy</button></div>
+      <h3>Mount your project at /workspace</h3>
+      <div class="cmd"><code>docker run --rm -it \
+  --mount type=bind,src=/absolute/path/to/project,dst=/workspace \
+  ghcr.io/vindhyadatascience/genefox-python:1.1.2</code><button type="button" class="copy">Copy</button></div>
+      <p class="note">For R, use <code>genefox-r</code>. Both run as the unprivileged <code>genefox</code> user (UID/GID 1000), which must be able to write to the mounted project.</p>
+    </section>
+
     <section id="verify" aria-labelledby="verify-h">
       <h2 id="verify-h">Verify</h2>
       <p>Every image carries an SBOM and GitHub build provenance.</p>
       <div class="cmd"><code>gh attestation verify \
-  oci://ghcr.io/vindhyadatascience/genefox-python:1.1.2 \
+  oci://ghcr.io/vindhyadatascience/genefox-workbench:1.1.2 \
   --owner vindhyadatascience</code><button type="button" class="copy">Copy</button></div>
     </section>
 
