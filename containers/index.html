@@ -32,7 +32,7 @@
   .cmd{display:flex;align-items:flex-start;gap:10px;padding:10px 10px 10px 14px;
     border:1px solid var(--line-strong);border-radius:11px;background:rgba(0,0,0,.22)}
   .cmd code{flex:1;min-width:0;font-size:13px;line-height:1.5;color:var(--text);
-    white-space:pre-wrap;overflow-wrap:anywhere}
+    white-space:pre;overflow-wrap:normal;overflow-x:auto}
   .cmd + .cmd{margin-top:.5rem}
   .copy{flex:none;font:600 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
     color:var(--muted);background:rgba(255,255,255,.04);border:1px solid var(--line-strong);
@@ -69,8 +69,11 @@
 
     <section id="python-r" aria-labelledby="pr-h">
       <h2 id="pr-h">Python or R image</h2>
-      <div class="cmd"><code>docker pull ghcr.io/vindhyadatascience/genefox-python:1.1.2
-docker run --rm ghcr.io/vindhyadatascience/genefox-python:1.1.2 genefox --version</code><button type="button" class="copy">Copy</button></div>
+      <div class="cmd"><code>docker pull \
+  ghcr.io/vindhyadatascience/genefox-python:1.1.2
+docker run --rm \
+  ghcr.io/vindhyadatascience/genefox-python:1.1.2 \
+  genefox --version</code><button type="button" class="copy">Copy</button></div>
       <h3>Mount your project at /workspace</h3>
       <div class="cmd"><code>docker run --rm -it \
   --mount type=bind,src=/absolute/path/to/project,dst=/workspace \
@@ -81,13 +84,15 @@ docker run --rm ghcr.io/vindhyadatascience/genefox-python:1.1.2 genefox --versio
     <section id="workbench" aria-labelledby="wb-h">
       <h2 id="wb-h">Workbench</h2>
       <p>Run with Docker Compose from the <a href="https://github.com/vindhyadatascience/genefox-containers">genefox-containers</a> repository. Copy <code>.env.example</code> to <code>.env</code> and set your workspace and a private password file (mode 0600).</p>
-      <div class="cmd"><code>git clone --branch v1.1.2 https://github.com/vindhyadatascience/genefox-containers.git
+      <div class="cmd"><code>git clone --branch v1.1.2 \
+  https://github.com/vindhyadatascience/genefox-containers.git
 cd genefox-containers
 cp .env.example .env</code><button type="button" class="copy">Copy</button></div>
       <h3>Start, then open a shell in the workbench</h3>
       <div class="cmd"><code>docker compose up -d
 # RStudio: http://127.0.0.1:8787, username rstudio
-docker compose exec --user rstudio workbench bash</code><button type="button" class="copy">Copy</button></div>
+docker compose exec \
+  --user rstudio workbench bash</code><button type="button" class="copy">Copy</button></div>
       <h3>Inside the container</h3>
       <div class="cmd"><code>genefox-container-check
 codex login --device-auth
@@ -95,14 +100,17 @@ codex login --device-auth
 genefox-codex
 genefox-claude</code><button type="button" class="copy">Copy</button></div>
       <h3>JupyterLab: then open the printed <code>http://127.0.0.1:8888/lab?token=...</code> URL</h3>
-      <div class="cmd"><code>docker compose exec --user rstudio workbench genefox-jupyter</code><button type="button" class="copy">Copy</button></div>
+      <div class="cmd"><code>docker compose exec \
+  --user rstudio workbench genefox-jupyter</code><button type="button" class="copy">Copy</button></div>
       <p class="note">Ports bind to 127.0.0.1 only. Codex and Claude Code sign in with your own OpenAI or Anthropic account. <code>docker compose down --volumes</code> also removes cached sign-ins.</p>
     </section>
 
     <section id="verify" aria-labelledby="verify-h">
       <h2 id="verify-h">Verify</h2>
       <p>Every image carries an SBOM and GitHub build provenance.</p>
-      <div class="cmd"><code>gh attestation verify oci://ghcr.io/vindhyadatascience/genefox-python:1.1.2 --owner vindhyadatascience</code><button type="button" class="copy">Copy</button></div>
+      <div class="cmd"><code>gh attestation verify \
+  oci://ghcr.io/vindhyadatascience/genefox-python:1.1.2 \
+  --owner vindhyadatascience</code><button type="button" class="copy">Copy</button></div>
     </section>
 
     <section id="terms" aria-labelledby="terms-h">
