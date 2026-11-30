@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../assets/analytics.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeneFox containers</title>
+<meta name="description" content="GeneFox container images on GitHub Container Registry: Python, R and a workbench with JupyterLab, RStudio Server, Codex, Claude Code and the GeneFox plugin. Linux amd64 and arm64.">
+<link rel="icon" type="image/png" href="../assets/genefox-icon.png">
+<link rel="canonical" href="https://genefox.app/containers/">
+<style>
+  :root{
+    --navy:#1B2547; --line-strong:rgba(150,163,214,.26);
+    --pink:#D57BBA; --text:#E7E9F5; --muted:#9AA2C4;
+    color-scheme: dark;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none !important}
+  body{margin:0;min-height:100vh;display:flex;justify-content:center;
+    background:var(--navy);color:var(--text);padding:3rem 1.25rem 2rem;
+    font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  main{width:100%;max-width:44rem;min-width:0}
+  header{text-align:center}
+  h1{font-size:1.5rem;margin:0 0 .3rem;letter-spacing:-.01em}
+  header p{margin:0 0 1.4rem;color:var(--muted)}
+  section{margin-top:2.4rem;padding-top:1.6rem;border-top:1px solid var(--line-strong)}
+  h2{font-size:1.1rem;margin:0 0 .2rem;letter-spacing:-.01em}
+  h3{font-size:13px;font-weight:600;margin:1.1rem 0 .4rem}
+  section > p, .note{margin:.2rem 0 .8rem;color:var(--muted);font-size:14px}
+  a{color:var(--pink)}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;overflow-wrap:anywhere}
+  .cmd{display:flex;align-items:flex-start;gap:10px;padding:10px 10px 10px 14px;
+    border:1px solid var(--line-strong);border-radius:11px;background:rgba(0,0,0,.22)}
+  .cmd code{flex:1;min-width:0;font-size:13px;line-height:1.5;color:var(--text);
+    white-space:pre-wrap;overflow-wrap:anywhere}
+  .cmd + .cmd{margin-top:.5rem}
+  .copy{flex:none;font:600 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    color:var(--muted);background:rgba(255,255,255,.04);border:1px solid var(--line-strong);
+    border-radius:8px;padding:7px 10px;cursor:pointer;transition:border-color .25s,color .25s}
+  .copy:hover{color:var(--text);border-color:var(--pink)}
+  .copy:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+  .images{list-style:none;margin:.6rem 0 0;padding:0}
+  .images li{padding:10px 0;border-top:1px solid var(--line-strong);font-size:14px}
+  .images .label{font-weight:600}
+  .meta{margin-top:3px;color:var(--muted);font-size:13px}
+  .home{margin-top:2.4rem;font-size:14px;text-align:center}
+</style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>GeneFox containers</h1>
+      <p>Linux images on GitHub Container Registry &middot; amd64 and arm64</p>
+    </header>
+
+    <section id="images" aria-labelledby="images-h">
+      <h2 id="images-h">Images</h2>
+      <p>Each image includes the GeneFox command-line tool of the same release, installed from its signed public release.</p>
+      <ul class="images">
+        <li><code class="label">ghcr.io/vindhyadatascience/genefox-python</code>
+          <div class="meta">GeneFox CLI and Python client, with NumPy, pandas, Polars, AnnData and xarray.</div></li>
+        <li><code class="label">ghcr.io/vindhyadatascience/genefox-r</code>
+          <div class="meta">GeneFox CLI and R client, with tidyverse, data.table, SummarizedExperiment and GenomicRanges.</div></li>
+        <li><code class="label">ghcr.io/vindhyadatascience/genefox-workbench</code>
+          <div class="meta">Both clients, JupyterLab, RStudio Server, Codex, Claude Code and the GeneFox plugin.</div></li>
+      </ul>
+      <p class="note">Tags: <code>1.1.2</code> is fixed to that release; <code>1.1</code> and <code>latest</code> move to the newest one.</p>
+    </section>
+
+    <section id="python-r" aria-labelledby="pr-h">
+      <h2 id="pr-h">Python or R image</h2>
+      <div class="cmd"><code>docker pull ghcr.io/vindhyadatascience/genefox-python:1.1.2
+docker run --rm ghcr.io/vindhyadatascience/genefox-python:1.1.2 genefox --version</code><button type="button" class="copy">Copy</button></div>
+      <h3>Mount your project at /workspace</h3>
+      <div class="cmd"><code>docker run --rm -it \
+  --mount type=bind,src=/absolute/path/to/project,dst=/workspace \
+  ghcr.io/vindhyadatascience/genefox-python:1.1.2</code><button type="button" class="copy">Copy</button></div>
+      <p class="note">For R, use <code>genefox-r</code>. Both run as the unprivileged <code>genefox</code> user (UID/GID 1000), which must be able to write to the mounted project.</p>
+    </section>
+
+    <section id="workbench" aria-labelledby="wb-h">
+      <h2 id="wb-h">Workbench</h2>
+      <p>Run with Docker Compose from the <a href="https://github.com/vindhyadatascience/genefox-containers">genefox-containers</a> repository. Copy <code>.env.example</code> to <code>.env</code> and set your workspace and a private password file (mode 0600).</p>
+      <div class="cmd"><code>git clone --branch v1.1.2 https://github.com/vindhyadatascience/genefox-containers.git
+cd genefox-containers
+cp .env.example .env</code><button type="button" class="copy">Copy</button></div>
+      <h3>Start, then open a shell in the workbench</h3>
+      <div class="cmd"><code>docker compose up -d
+# RStudio: http://127.0.0.1:8787, username rstudio
+docker compose exec --user rstudio workbench bash</code><button type="button" class="copy">Copy</button></div>
+      <h3>Inside the container</h3>
+      <div class="cmd"><code>genefox-container-check
+codex login --device-auth
+# Start either agent with GeneFox attached:
+genefox-codex
+genefox-claude</code><button type="button" class="copy">Copy</button></div>
+      <h3>JupyterLab: then open the printed <code>http://127.0.0.1:8888/lab?token=...</code> URL</h3>
+      <div class="cmd"><code>docker compose exec --user rstudio workbench genefox-jupyter</code><button type="button" class="copy">Copy</button></div>
+      <p class="note">Ports bind to 127.0.0.1 only. Codex and Claude Code sign in with your own OpenAI or Anthropic account. <code>docker compose down --volumes</code> also removes cached sign-ins.</p>
+    </section>
+
+    <section id="verify" aria-labelledby="verify-h">
+      <h2 id="verify-h">Verify</h2>
+      <p>Every image carries an SBOM and GitHub build provenance.</p>
+      <div class="cmd"><code>gh attestation verify oci://ghcr.io/vindhyadatascience/genefox-python:1.1.2 --owner vindhyadatascience</code><button type="button" class="copy">Copy</button></div>
+    </section>
+
+    <section id="terms" aria-labelledby="terms-h">
+      <h2 id="terms-h">Licenses</h2>
+      <p>The recipes are MIT licensed. The GeneFox CLI and engine in each image are proprietary and free to use under the <a href="/terms/">GeneFox terms</a>. The images include no GeneFox Pro tools. Full details in the <a href="https://github.com/vindhyadatascience/genefox-containers#readme">README</a>.</p>
+    </section>
+
+    <p class="home"><a href="/download/">All downloads</a> &middot; <a href="/">genefox.app</a></p>
+  </main>
+  <script>
+    // Copy buttons, hidden without a Clipboard API.
+    (function () {
+      var buttons = document.querySelectorAll(".cmd .copy");
+      for (var i = 0; i < buttons.length; i++) {
+        (function (btn) {
+          if (!navigator.clipboard || !navigator.clipboard.writeText) { btn.hidden = true; return; }
+          btn.addEventListener("click", function () {
+            function flash(t) { btn.textContent = t; setTimeout(function () { btn.textContent = "Copy"; }, 1600); }
+            navigator.clipboard.writeText(btn.parentNode.querySelector("code").textContent)
+              .then(function () { flash("Copied"); }, function () { flash("Copy failed"); });
+          });
+        })(buttons[i]);
+      }
+    })();
+  </script>
+</body>
+</html>

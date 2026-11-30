@@ -192,6 +192,11 @@
   .pill .ic svg{width:20px;height:20px;stroke:var(--pink);fill:none;stroke-width:1.7}
   .pill h3{font-size:18px;margin-bottom:8px}
   .pill p{font-size:14.5px;color:var(--muted);line-height:1.55}
+  .use-grid .pill{display:flex;flex-direction:column}
+  .use-grid .pill p{flex:1}
+  .use-grid .pill .more{margin-top:14px;font-size:14.5px;color:var(--pink);align-self:flex-start;border-bottom:1px solid rgba(226,79,182,.45)}
+  .use-grid .pill .more:hover{color:var(--magenta-hot)}
+  .use-grid code{font-family:var(--mono);font-size:.9em;color:var(--pink-pale);overflow-wrap:anywhere}
 
   /* download cta */
   .cta-band{position:relative;overflow:hidden;text-align:center;
@@ -298,7 +303,7 @@
             <span><span class="sb-l">Get it on</span><span class="sb-b">Google Play</span></span>
           </a>
         </div>
-        <p class="agent-link"><a href="/download/#agents">Use GeneFox from Claude Code, Codex and other AI assistants &rarr;</a></p>
+        <p class="agent-link"><a href="#use">Also as a command-line tool, AI assistant plugin, Python and R packages, and containers &rarr;</a></p>
         <div class="hero-meta">
           <span>iPhone · iPad · Mac · Android · Windows · Linux</span>
           <span><b>On-device</b> statistics</span>
@@ -562,6 +567,49 @@
     </div>
   </section>
 
+  <!-- ================ WAYS TO USE ================ -->
+  <section class="band" id="use">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="eyebrow">Ways to use GeneFox</span>
+        <h2>The same analyses, wherever you work.</h2>
+        <p>Every surface runs the same GeneFox engine, so numbers and figures match.</p>
+      </div>
+      <div class="priv-grid use-grid">
+        <div class="pill reveal">
+          <div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></div>
+          <h3>Apps</h3>
+          <p>iPhone, iPad and Mac from the App Store; Android from Google Play.</p>
+          <a class="more" href="download/">Get the app &rarr;</a>
+        </div>
+        <div class="pill reveal">
+          <div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3"/><path d="M12 15h5"/></svg></div>
+          <h3>Command line &amp; MCP</h3>
+          <p>The <code>genefox</code> tool and MCP server for macOS, Linux and Windows.</p>
+          <a class="more" href="download/#cli">Install the CLI &rarr;</a>
+        </div>
+        <div class="pill reveal">
+          <div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5z"/><path d="M8 9.5h8"/><path d="M8 12.5h5"/></svg></div>
+          <h3>AI assistant plugin</h3>
+          <p>GeneFox tools and skills in Claude Code, Claude Desktop, Codex and other MCP clients.</p>
+          <a class="more" href="download/#agents">Add the plugin &rarr;</a>
+        </div>
+        <div class="pill reveal">
+          <div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5"/><path d="M15 7l5 5-5 5"/></svg></div>
+          <h3>Python &amp; R</h3>
+          <p>Client packages that run GeneFox analyses from scripts and notebooks.</p>
+          <a class="more" href="download/#packages">Python &amp; R packages &rarr;</a>
+        </div>
+        <div class="pill reveal">
+          <div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/></svg></div>
+          <h3>Containers</h3>
+          <p>Python, R and workbench images with the CLI built in, for Linux amd64 and arm64.</p>
+          <a class="more" href="containers/">Run a container &rarr;</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- ================ PRIVACY ================ -->
   <section class="band" id="privacy">
     <div class="wrap">
@@ -630,6 +678,7 @@
         <a href="docs/">CLI &amp; MCP docs</a>
         <a href="r/">R package docs</a>
         <a href="python/">Python package docs</a>
+        <a href="containers/">Containers</a>
         <a href="#privacy">Privacy</a>
         <a href="privacy/">Privacy Policy</a>
         <a href="#download">Download</a>

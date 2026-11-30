@@ -1,11 +1,16 @@
 # GeneFox developer documentation
 
-> GeneFox is a genomics analysis runtime with a command-line tool, an MCP server, and R and Python clients.
+> GeneFox is a genomics analysis runtime with a command-line tool, an MCP server, an AI agent plugin, R and Python clients, and container images.
 
 ## Command line and MCP
 
 - [CLI and MCP server](https://genefox.app/docs/)
 - [Tool catalogue](https://genefox.app/docs/tools/)
+
+## Downloads
+
+- [Apps, CLI, agent plugin, R and Python](https://genefox.app/download/)
+- [Agent plugin repository](https://github.com/vindhyadatascience/genefox-plugins)
 
 ## SDK documentation
 
@@ -14,6 +19,11 @@
 - [Python](https://genefox.app/python/)
 - [Python index for language models](https://genefox.app/python/llms.txt)
 - [Python full text](https://genefox.app/python/llms-full.txt)
+
+## Containers
+
+- [Container images (GHCR)](https://genefox.app/containers/)
+- [Container recipes](https://github.com/vindhyadatascience/genefox-containers)
 
 ## Contracts
 

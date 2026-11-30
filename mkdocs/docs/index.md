@@ -29,4 +29,8 @@ Most tools are free (plus optional legacy tools that take local paths or URLs). 
 
 The [R package](https://genefox.app/r/) and [Python package](https://genefox.app/python/) call the same tools from code. Result contracts are published as [JSON Schemas](https://genefox.app/schemas/v1/).
 
+## Containers
+
+[Container images](https://genefox.app/containers/) for Python, R and a JupyterLab/RStudio workbench include the CLI.
+
 Get the CLI from the [GeneFox download page](https://genefox.app/download/).
