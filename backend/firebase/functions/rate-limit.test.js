@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const {
   RATE_LIMIT_WINDOW_MS,
+  clientAddress,
   rateLimitDecision,
   rateLimitDocumentID,
 } = require("./rate-limit");
@@ -107,4 +108,12 @@ test("future or malformed stored state resets safely", () => {
       .count,
     1,
   );
+});
+
+test("the rate-limit address is the one the Google front end appended, not a forged first entry", () => {
+  assert.equal(clientAddress("198.51.100.7", "10.0.0.1"), "198.51.100.7");
+  assert.equal(clientAddress("1.2.3.4, 198.51.100.7", "10.0.0.1"), "198.51.100.7");
+  assert.equal(clientAddress("forged, 5.6.7.8 , 198.51.100.7 ", "10.0.0.1"), "198.51.100.7");
+  assert.equal(clientAddress("", "10.0.0.1"), "10.0.0.1");
+  assert.equal(clientAddress(undefined, undefined), "unknown");
 });

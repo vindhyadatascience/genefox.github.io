@@ -74,10 +74,23 @@ function rateLimitDecision(current, now, maxPerWindow) {
   };
 }
 
+// The client address for rate limiting. On Cloud Run (2nd-gen Functions) the Google front end
+// APPENDS the address it saw to X-Forwarded-For, so every entry before the last one is whatever
+// the client sent and can be forged. Only the last entry is trustworthy.
+function clientAddress(forwardedFor, fallback) {
+  const entries = String(forwardedFor || "")
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+  if (entries.length > 0) return entries[entries.length - 1];
+  return fallback || "unknown";
+}
+
 module.exports = {
   MINIMUM_HMAC_SECRET_BYTES,
   RATE_LIMIT_WINDOW_MS,
   RATE_LIMIT_SCOPES,
+  clientAddress,
   rateLimitDecision,
   rateLimitDocumentID,
 };

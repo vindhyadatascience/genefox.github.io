@@ -30,6 +30,7 @@ const {
 const { getAppCheck } = require("firebase-admin/app-check");
 const crypto = require("crypto");
 const {
+  clientAddress,
   rateLimitDecision,
   rateLimitDocumentID,
 } = require("./rate-limit");
@@ -135,7 +136,7 @@ exports.signup = onRequest(FUNCTION_OPTIONS, async (req, res) => {
       try { await getAppCheck().verifyToken(token); appCheckOk = true; } catch (e) { appCheckOk = false; }
     }
 
-    const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.ip || "unknown";
+    const ip = clientAddress(req.headers["x-forwarded-for"], req.ip);
     if (!(await underRateLimit("signup", ip, 20))) {
       res.status(429).json({ ok: false, error: "rate_limited" }); return;
     }
@@ -193,7 +194,7 @@ exports.unsubscribe = onRequest(FUNCTION_OPTIONS, async (req, res) => {
       try { await getAppCheck().verifyToken(token); appCheckOk = true; } catch (e) { appCheckOk = false; }
     }
 
-    const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.ip || "unknown";
+    const ip = clientAddress(req.headers["x-forwarded-for"], req.ip);
     if (!(await underRateLimit("unsubscribe", ip, 20))) {
       res.status(429).json({ ok: false, error: "rate_limited" }); return;
     }
