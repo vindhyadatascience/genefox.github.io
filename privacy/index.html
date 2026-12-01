@@ -154,7 +154,7 @@
     <p class="crumb"><a href="../">GeneFox</a> &nbsp;/&nbsp; Legal &nbsp;/&nbsp; Privacy Policy</p>
     <span class="eyebrow">Privacy Policy</span>
     <h1 style="margin-top:14px">Privacy Policy for GeneFox</h1>
-    <p class="updated"><strong>Effective date:</strong> July 3, 2026 &middot; <strong>Last updated:</strong> November 29, 2026</p>
+    <p class="updated"><strong>Effective date:</strong> July 3, 2026 &middot; <strong>Last updated:</strong> December 1, 2026</p>
   </div>
 </section>
 
@@ -290,6 +290,7 @@
 <p>The record does not hold the operating system, or when the computer last used GeneFox. Link requests that were never approved are removed automatically once they expire, usually within a day.</p>
 <p><strong>Unlinking.</strong> When a computer is unlinked, the server keeps a revocation record. It holds your account identifier, the key fingerprint and identifier, the reason (unlinked, removed by you, or cancelled), and the time. The revocation is what stops the old credential from working, so it is kept indefinitely, including after you delete your account. The link record itself also stays after unlinking, hidden from your list, until you delete your account.</p>
 <p><strong>Removing a computer.</strong> You remove a linked computer yourself, in either of two ways. In the GeneFox app, signed in on any device, open Settings &gt; Account &gt; Linked computers: it lists each linked computer by name with the time you linked it, and Remove (or Remove All) revokes the link at once, even if that computer is off, offline, or lost. On the computer itself, run the helper&rsquo;s unlink command (<code>genefox helper unlink</code>).</p>
+<p><strong>Downloads.</strong> When you download the command-line helper, or it checks for a newer version, Google Cloud Storage logs the request&rsquo;s time, your IP address, your software&rsquo;s user agent, and the file requested. We keep these logs for 30 days and use them only to count downloads. The request carries no account or device identifier.</p>
 <p><strong>Agent access to licensed data.</strong> An AI agent can read licensed (Pro) data for a computer only after you approve that specific access in a signed-in session, with a passkey enrolled in the GeneFox app. This version does not offer that approval, so no approval exists and the helper cannot read licensed data. When the approval is offered, GeneFox will keep, for each linked computer, a record of the datasets and capabilities you approved, your account identifier, the identifier of the passkey that approved, when you approved, when the approval was last used, and when it expires. An approval ends after seven days without use, no later than thirty days after you gave it, and at once when you unlink the computer or revoke the approval.</p>
 
 <h2>4. Information stored on your device and in your own cloud</h2>
