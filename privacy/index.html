@@ -154,7 +154,7 @@
     <p class="crumb"><a href="../">GeneFox</a> &nbsp;/&nbsp; Legal &nbsp;/&nbsp; Privacy Policy</p>
     <span class="eyebrow">Privacy Policy</span>
     <h1 style="margin-top:14px">Privacy Policy for GeneFox</h1>
-    <p class="updated"><strong>Effective date:</strong> July 3, 2026 &middot; <strong>Last updated:</strong> December 1, 2026</p>
+    <p class="updated"><strong>Effective date:</strong> July 3, 2026 &middot; <strong>Last updated:</strong> December 3, 2026</p>
   </div>
 </section>
 
@@ -273,8 +273,9 @@
 <li><strong>Moving between ecosystems</strong> &mdash; an iPhone to an Android phone &mdash; uses a transfer code shown on a device you still have and typed into the new one. The keychains above do not cross that boundary, and running on both is the point of the app, so this is an ordinary path rather than a recovery one.</li>
 <li><strong>Losing every device</strong> needs the optional recovery code, which is the only case where nothing you own can help. It is 24 characters, shown to you <strong>once</strong>, and you can copy or export it at that moment. We store a copy of your key wrapped under it; because the code itself was never transmitted, that stored copy is not something we can open. There is no &ldquo;show it to me again&rdquo; &mdash; recovering the code from what we hold is precisely the attack the design refuses. If you lose it, create a new one from a device that still works, which replaces the old one.</li>
 </ul>
+<p><strong>Passkey unlock.</strong> A passkey can also set up a new device, so that signing in and confirming with the passkey is enough. This is off until you turn it on, and you turn it on one passkey at a time. For each passkey you turn it on for, we store a copy of your sync key wrapped under a key derived on your authenticator (the device or password manager that holds the passkey), together with the salt used to derive it, the passkey&rsquo;s credential identifier, the name of the device that set it up, and when. The derived key never leaves your device, so, as with the recovery code, that stored copy is not something we can open. What it does trust is the passkey: anyone who controls that passkey and can sign in to your GeneFox account can open your projects, so turn it on only for passkeys you keep safe. Turning it off for a passkey, or removing the passkey, deletes that passkey&rsquo;s wrap, and deleting your account deletes all of them.</p>
 <p>If you lose your identity provider account itself, we cannot restore access: without the provider there is no way to authenticate you, and we will not weaken that.</p>
-<p><strong>Deleting.</strong> Deleting your account removes the account record, its keys, its encrypted records, and its linked-computer and agent-approval records (Section&nbsp;3g). Deletions propagate to your other devices; a device that has been offline for a long time may reintroduce a record it never learned was deleted, so while your account exists, deletion markers are kept for 180 days and then removed. Deleting the account removes your whole set of synced records, markers included, so no marker outlives the account. Three things intentionally remain: the unsubscribe suppression hash described in Section&nbsp;3e, the revocation records for linked computers described in Section&nbsp;3g, and any access-grant record described next.</p>
+<p><strong>Deleting.</strong> Deleting your account removes the account record, its keys, its encrypted records, and its linked-computer and agent-approval records (Section&nbsp;3g). Deletions propagate to your other devices; a device that has been offline for a long time may reintroduce a record it never learned was deleted, so while your account exists, deletion markers are kept for 180 days and then removed. Deleting the account removes your whole set of synced records, markers included, so no marker outlives the account. Three things intentionally remain: the unsubscribe suppression hash described in Section&nbsp;3e, the revocation records for linked computers described in Section&nbsp;3g, and any access-grant record described next. To delete an account, see <a class="lnk" href="../delete-account/">Delete your account</a>.</p>
 <p><strong>Access-grant records.</strong> If we granted your account access to a curated dataset or a Pro capability, the server keeps a provisioning record of that grant, separate from your synced records. It holds your account identifier, the dataset or capability, when it was granted, when it expires or was revoked, the engagement reference we recorded for it (an internal label for the agreement it was made under), and, if you deleted your account, when you did. We keep it for 1,095 days (three years) after the provision ends, which is the latest of revocation, expiry and account deletion, because that is how long a claim about the agreement could still be brought; a scheduled job then deletes it. A provision that is still running is not deleted. The grant itself, which is what gives access, is deleted with your account.</p>
 
 <h3>3g. GeneFox command-line helper and linked computers</h3>
@@ -380,6 +381,7 @@
       <div class="foot-col">
         <h4>Legal &amp; data</h4>
         <a href="./">Privacy Policy</a>
+        <a href="../delete-account/">Delete your account</a>
         <a href="../terms/">Terms of Service</a>
         <a href="https://gdc.cancer.gov" target="_blank" rel="noopener">NCI Genomic Data Commons ↗</a>
         <a href="https://www.ncbi.nlm.nih.gov/geo/" target="_blank" rel="noopener">NCBI GEO ↗</a>
